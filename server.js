@@ -54,6 +54,15 @@ app.use(
 );
 app.use(express.static(path.join(__dirname, 'public')));
 
+app.get('/', (_req, res) => {
+  res.status(200).json({
+    success: true,
+    message: 'Araanto Management System API is running',
+    docs: '/api-docs',
+    health: '/api/v1/health',
+  });
+});
+
 app.get('/api/health', (_req, res) => {
   res.status(200).json({ status: 'ok' });
 });
