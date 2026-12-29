@@ -33,6 +33,10 @@ CommonJS Node.js + Express.js + MongoDB (Mongoose) backend for the Araanto Manag
   - Module 4.2 Catalog & Enquiries: [docs/CATALOG_API.md](docs/CATALOG_API.md)
   - Module 4.3 Customers: [docs/CUSTOMER_API.md](docs/CUSTOMER_API.md)
   - Module 4.10 Sales: [docs/SALES_API.md](docs/SALES_API.md)
+  - Module 4.4 Complaints: [docs/COMPLAINT_API.md](docs/COMPLAINT_API.md)
+  - Module 4.5 Locations: [docs/LOCATION_API.md](docs/LOCATION_API.md)
+  - Module 4.6 Assignment & Service: [docs/ASSIGNMENT_API.md](docs/ASSIGNMENT_API.md)
+  - Module 4.16 Tasks & Reminders: [docs/TASK_API.md](docs/TASK_API.md)
 
 ## Decisions Made
 - **Mobile + Email Binding**: Both `User.mobile` (unique) and `User.email` (unique, sparse, lowercase) are indexed, and `ensureMobileEmailBinding` explicitly rejects registration or user creation with `409 DUPLICATE_RESOURCE` when a mobile number is already bound to a different email or an email is already bound to a different mobile number.
@@ -50,6 +54,12 @@ CommonJS Node.js + Express.js + MongoDB (Mongoose) backend for the Araanto Manag
 - **Integer Paise Money Arithmetic**: All sales line totals and aggregates are stored and calculated strictly in integer paise (`Math.round(quantity * ratePaise) - discountPaise`) with up to 3 decimal places on `quantity`.
 - **IST Date & Follow-up Windows**: Sale future-date checks and follow-up `today | overdue | upcoming` filters compute day boundaries in `IST (UTC+05:30)`.
 - **Atomic Enquiry Conversion Revert**: When submitting a sale linked to a `CONTACTED` enquiry, if updating the enquiry to `CONVERTED` fails, the sale reverts to its previous status.
+- **Private Complaint Media Storage**: Complaint photos, audios, and videos are streamed to OS temp storage, validated by magic bytes (`file-type@16`), stored under `storage/private/complaints/` (never under `public/`), and served only via short-lived HMAC-signed URLs with HTTP `Range` support.
+- **FIFO Complaint Queue**: Default staff sort is `priorityRank DESC, createdAt ASC, _id ASC`, with `queuePosition` computed dynamically (never stored).
+- **Saved Location vs Complaint Snapshot**: `CustomerLocation` stores reusable GeoJSON points (`[longitude, latitude]`, omitted when unknown) with a sparse `2dsphere` index and partial unique default index; `Complaint.location` stores an immutable snapshot with dynamic `mapUrl`.
+- **Standalone-Safe Atomic Assignment**: Assignment data, `assignmentVersion` optimistic locking, history, service updates, and reassignment requests live inside `Complaint` so every state change is a single atomic update with no MongoDB transactions required.
+- **Unified Complaint & Task Model**: `WORK` and `COMPLAINT` tasks share the `Complaint` collection; `NEW`, `TODAY`, and `UPCOMING` buckets, `isOverdue`, and `stars` (`NORMAL=3, HIGH=4, URGENT=5`) are computed dynamically in `IST (Asia/Kolkata)`.
+- **Deduplicated In-App Reminder Scheduler**: `node-cron` runs every minute only when `server.js` starts directly (never in tests), claims reminders atomically with `lockedUntil`, deduplicates via `Notification.dedupeKey`, and delays delivery during quiet hours.
 
 ## Open Client Questions
 ### Module 4.1 (Auth)
@@ -75,3 +85,24 @@ CommonJS Node.js + Express.js + MongoDB (Mongoose) backend for the Araanto Manag
 14. **Discount limits**: Confirm whether `SALES` may give discounts and up to what maximum limit.
 15. **Tax on sales entries**: Confirm whether tax/GST should be recorded on a sales entry (currently excluded).
 16. **Activity definitions**: Confirm what counts as a sales activity.
+
+### Module 4.4 (Complaints)
+17. **Urgent handling with FIFO**: Confirm priority override behavior within the FIFO queue.
+18. **Upload limits**: Confirm max photo/audio/video counts and file sizes.
+19. **Phone-caller complaints**: Confirm whether Admin can register a complaint on behalf of a phone caller.
+20. **Media storage & retention**: Confirm production private media storage (S3/R2) and retention period.
+
+### Module 4.5 (Locations)
+21. **Maximum saved locations**: Confirm `MAX_SAVED_LOCATIONS` (currently 20).
+22. **Reverse geocoding**: Confirm whether address lookup from GPS (paid map API) is needed.
+23. **Location retention**: Confirm how long historical location data should be retained.
+
+### Module 4.6 (Engineer Assignment & Service)
+24. **Five assignment options**: Confirm names and business rules for the five configurable assignment options (currently none seeded).
+25. **Non-lead completion**: Confirm whether a non-lead assigned engineer may complete a job.
+26. **Schedule overlap**: Confirm whether schedule overlaps should warn (current behavior) or block assignment.
+
+### Module 4.16 (Tasks & Reminders)
+27. **Star rating rules**: Confirm mapping for priority stars (currently `NORMAL=3, HIGH=4, URGENT=5`).
+28. **1–5 day filter**: Confirm exact meaning of the 1–5 day filter (currently scheduled from today through today + N - 1 in IST).
+29. **Reminder intervals & quiet hours**: Confirm default intervals, quiet hours (`21:00–08:00`), escalation rules, and future delivery channels (push/SMS/WhatsApp).

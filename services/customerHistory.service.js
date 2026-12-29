@@ -9,12 +9,16 @@ const registrationProvider = require('./history/registration.provider');
 const activityProvider = require('./history/activity.provider');
 const enquiryProvider = require('./history/enquiry.provider');
 const salesProvider = require('./history/sales.provider');
+const complaintProvider = require('./history/complaint.provider');
+const serviceProvider = require('./history/service.provider');
 const { findScopedCustomer } = require('./customer.service');
 
 registerHistoryProvider(registrationProvider);
 registerHistoryProvider(activityProvider);
 registerHistoryProvider(enquiryProvider);
 registerHistoryProvider(salesProvider);
+registerHistoryProvider(complaintProvider);
+registerHistoryProvider(serviceProvider);
 
 async function getCustomerHistory({ actor, customerId, section = 'registration', page = 1, limit = 20 }) {
   // Enforce customer scoping first (out-of-scope returns 404)

@@ -1,8 +1,6 @@
 const providers = new Map();
 
 const RESERVED_SECTIONS = Object.freeze([
-  'complaints',
-  'service',
   'challans',
   'documents',
   'payments',

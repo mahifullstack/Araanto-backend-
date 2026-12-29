@@ -11,6 +11,11 @@ const booleanString = z
   .default('false')
   .transform((val) => val === 'true');
 
+const booleanStringDefaultTrue = z
+  .enum(['true', 'false'])
+  .default('true')
+  .transform((val) => val === 'true');
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -45,6 +50,36 @@ const envSchema = z
     PRODUCT_MAX_IMAGES: z.coerce.number().int().min(1).max(30).default(8),
     ENQUIRY_MAX_PER_HOUR: z.coerce.number().int().min(1).max(100).default(5),
     ENQUIRY_DUPLICATE_WINDOW_MINUTES: z.coerce.number().int().min(1).max(1440).default(10),
+    COMPLAINT_MAX_PHOTOS: z.coerce.number().int().min(1).max(20).default(5),
+    COMPLAINT_MAX_AUDIOS: z.coerce.number().int().min(1).max(10).default(2),
+    COMPLAINT_MAX_VIDEOS: z.coerce.number().int().min(1).max(5).default(1),
+    PHOTO_MAX_MB: z.coerce.number().int().min(1).max(50).default(8),
+    AUDIO_MAX_MB: z.coerce.number().int().min(1).max(100).default(10),
+    VIDEO_MAX_MB: z.coerce.number().int().min(1).max(250).default(50),
+    MEDIA_URL_SECRET: z
+      .string()
+      .min(16, 'MEDIA_URL_SECRET must be at least 16 characters')
+      .default('dev-media-secret-min-32-chars-0000'),
+    MEDIA_URL_EXPIRY_SECONDS: z.coerce.number().int().min(30).max(3600).default(300),
+    COMPLAINT_MAX_PER_DAY: z.coerce.number().int().min(1).max(100).default(10),
+    MAX_SAVED_LOCATIONS: z.coerce.number().int().min(1).max(100).default(20),
+    LOCATION_DUPLICATE_METERS: z.coerce.number().min(1).max(1000).default(30),
+    APP_TIMEZONE: z.string().default('Asia/Kolkata'),
+    NEW_TASK_HOURS: z.coerce.number().int().min(1).max(168).default(24),
+    REMINDERS_ENABLED: booleanString,
+    REMINDER_MIN_INTERVAL_MINUTES: z.coerce.number().int().min(1).max(1440).default(5),
+    QUIET_HOURS_START: z.string().regex(/^\d{2}:\d{2}$/).default('21:00'),
+    QUIET_HOURS_END: z.string().regex(/^\d{2}:\d{2}$/).default('08:00'),
+    WORK_HOURS_START: z.string().regex(/^\d{2}:\d{2}$/).default('09:00'),
+    WORK_HOURS_END: z.string().regex(/^\d{2}:\d{2}$/).default('19:00'),
+    IDLE_ENGINEER_MINUTES: z.coerce.number().int().min(15).max(1440).default(120),
+    ENABLE_ENGINEER_ACCEPT: booleanString,
+    AGE_FILTER_PRESETS: z.string().default('0-1,1-5,6-10,11-30,31+'),
+    CUSTOMER_CLOSE_ENABLED: booleanStringDefaultTrue,
+    CUSTOMER_REOPEN_ENABLED: booleanString,
+    REOPEN_WINDOW_DAYS: z.coerce.number().int().min(1).max(365).default(7),
+    ASSET_MAX_FILES: z.coerce.number().int().min(1).max(50).default(10),
+    ASSET_FILE_MAX_MB: z.coerce.number().int().min(1).max(50).default(8),
   })
   .superRefine((data, ctx) => {
     const clientUrls = (data.CLIENT_URLS || '*')
@@ -98,6 +133,14 @@ const envSchema = z
           code: z.ZodIssueCode.custom,
           path: ['OTP_SECRET'],
           message: 'In production, OTP_SECRET must be >= 32 chars and not the example value',
+        });
+      }
+
+      if (data.MEDIA_URL_SECRET.length < 32 || data.MEDIA_URL_SECRET === EXAMPLE_OTP_SECRET) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['MEDIA_URL_SECRET'],
+          message: 'In production, MEDIA_URL_SECRET must be >= 32 chars and not the example value',
         });
       }
 

@@ -13,6 +13,7 @@ const requestId = require('./middlewares/requestId');
 const { globalRateLimiter } = require('./middlewares/rateLimiters');
 const notFound = require('./middlewares/notFound');
 const errorHandler = require('./middlewares/errorHandler');
+const { startBackgroundJobs } = require('./services/jobs');
 const v1Routes = require('./routes');
 
 const app = express();
@@ -111,6 +112,7 @@ app.use(errorHandler);
 async function startServer() {
   try {
     await connectDB();
+    startBackgroundJobs();
     app.listen(env.PORT, () => {
       logger.info(`Server running on port ${env.PORT} (${env.NODE_ENV})`);
     });

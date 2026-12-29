@@ -49,9 +49,31 @@ async function generateSaleNo() {
   return `SAL-${String(seq).padStart(6, '0')}`;
 }
 
+/**
+ * Generates an atomic sequential complaint number in the format CMP-000001.
+ *
+ * @returns {Promise<string>}
+ */
+async function generateComplaintNo() {
+  const seq = await getNextSequence('complaint');
+  return `CMP-${String(seq).padStart(6, '0')}`;
+}
+
+/**
+ * Generates an atomic sequential asset number in the format AST-000001.
+ *
+ * @returns {Promise<string>}
+ */
+async function generateAssetNo() {
+  const seq = await getNextSequence('asset');
+  return `AST-${String(seq).padStart(6, '0')}`;
+}
+
 module.exports = {
   getNextSequence,
   generateCustomerId,
   generateEnquiryNo,
   generateSaleNo,
+  generateComplaintNo,
+  generateAssetNo,
 };

@@ -66,6 +66,14 @@ const swaggerSpec = {
     { name: 'Customers Management', description: 'Customer profiles, summary, type/mobile/status, and history' },
     { name: 'Customer Self Profile', description: 'Logged-in customer own profile endpoints' },
     { name: 'Sales Management', description: 'Sales entries, review workflow, activities, follow-ups, and reports' },
+    { name: 'Complaints - Customer', description: 'Customer self-service problem/complaint endpoints' },
+    { name: 'Complaints - Staff', description: 'Admin FIFO queue, review, priority, notes, and summary' },
+    { name: 'Complaints - Attachments', description: 'Signed private media URL generation and streaming' },
+    { name: 'Locations - Customer', description: 'Customer saved service locations' },
+    { name: 'Locations - Staff', description: 'Staff access to customer saved locations' },
+    { name: 'Assignments & Engineers', description: 'Admin engineer workload, assignment, and options' },
+    { name: 'Engineer Jobs', description: 'Assigned job workflow for engineers' },
+    { name: 'Tasks & Reminders', description: 'New/Today/Upcoming tasks, service categories, reminders, and notifications' },
   ],
   components: {
     securitySchemes: {
@@ -1477,6 +1485,553 @@ const swaggerSpec = {
         summary: 'Sales summary report (SUBMITTED & REVIEWED totals)',
         security: [{ bearerAuth: [] }],
         responses: { 200: { description: 'Summary fetched' } },
+      },
+    },
+
+    // ================= MODULE 4.4: COMPLAINTS =================
+    '/api/v1/me/complaints': {
+      post: {
+        tags: ['Complaints - Customer'],
+        summary: 'Raise a new complaint (multipart: title, description, location JSON, photos, audios, videos)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'header', name: 'Idempotency-Key', schema: { type: 'string' } }],
+        responses: { 201: { description: 'Complaint submitted' } },
+      },
+      get: {
+        tags: ['Complaints - Customer'],
+        summary: 'List own complaints',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Complaints fetched' } },
+      },
+    },
+    '/api/v1/me/complaints/locations': {
+      get: {
+        tags: ['Complaints - Customer'],
+        summary: 'Get distinct recent complaint locations for PREVIOUS option',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Locations fetched' } },
+      },
+    },
+    '/api/v1/me/complaints/{id}': {
+      get: {
+        tags: ['Complaints - Customer'],
+        summary: 'Get own complaint details',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Complaint fetched' }, 404: errorResponse('Not found', 'NOT_FOUND', 'Complaint not found') },
+      },
+    },
+    '/api/v1/me/complaints/{id}/attachments': {
+      post: {
+        tags: ['Complaints - Customer'],
+        summary: 'Add attachments while status is NEW',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 201: { description: 'Attachments added' }, 409: errorResponse('Locked', 'COMPLAINT_LOCKED', 'Complaint is locked') },
+      },
+    },
+    '/api/v1/me/complaints/{id}/location': {
+      patch: {
+        tags: ['Complaints - Customer'],
+        summary: 'Update complaint location while status is NEW',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Location updated' } },
+      },
+    },
+    '/api/v1/me/complaints/{id}/cancel': {
+      post: {
+        tags: ['Complaints - Customer'],
+        summary: 'Cancel own complaint while status is NEW',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Complaint cancelled' } },
+      },
+    },
+    '/api/v1/complaints': {
+      get: {
+        tags: ['Complaints - Staff'],
+        summary: 'List complaints (default FIFO priority queue)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { in: 'query', name: 'status', schema: { type: 'string' } },
+          { in: 'query', name: 'priority', schema: { type: 'string', enum: ['NORMAL', 'HIGH', 'URGENT'] } },
+          { in: 'query', name: 'search', schema: { type: 'string' } },
+          { in: 'query', name: 'sort', schema: { type: 'string', enum: ['queue', '-createdAt'], default: 'queue' } },
+        ],
+        responses: { 200: { description: 'Complaints fetched' } },
+      },
+    },
+    '/api/v1/complaints/summary': {
+      get: {
+        tags: ['Complaints - Staff'],
+        summary: 'Complaint counts by status and priority',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Summary fetched' } },
+      },
+    },
+    '/api/v1/complaints/{id}': {
+      get: {
+        tags: ['Complaints - Staff'],
+        summary: 'Get complaint details with full activity log',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Complaint fetched' } },
+      },
+    },
+    '/api/v1/complaints/{id}/review': {
+      patch: {
+        tags: ['Complaints - Staff'],
+        summary: 'Move complaint NEW -> UNDER_REVIEW (complaint.manage)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Moved to review' } },
+      },
+    },
+    '/api/v1/complaints/{id}/priority': {
+      patch: {
+        tags: ['Complaints - Staff'],
+        summary: 'Update complaint priority with reason (complaint.manage)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Priority updated' } },
+      },
+    },
+    '/api/v1/complaints/{id}/notes': {
+      post: {
+        tags: ['Complaints - Staff'],
+        summary: 'Add internal note (complaint.manage)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 201: { description: 'Note added' } },
+      },
+    },
+    '/api/v1/complaints/{id}/cancel': {
+      post: {
+        tags: ['Complaints - Staff'],
+        summary: 'Cancel complaint with reason (complaint.manage)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Complaint cancelled' } },
+      },
+    },
+    '/api/v1/attachments/{complaintId}/{attachmentId}/url': {
+      get: {
+        tags: ['Complaints - Attachments'],
+        summary: 'Generate short-lived HMAC-signed URL for private complaint attachment',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { in: 'path', name: 'complaintId', required: true, schema: { type: 'string' } },
+          { in: 'path', name: 'attachmentId', required: true, schema: { type: 'string' } },
+        ],
+        responses: { 200: { description: 'Signed URL generated' }, 404: errorResponse('Not found', 'NOT_FOUND', 'Complaint not found') },
+      },
+    },
+
+    // ================= MODULE 4.5: LOCATIONS =================
+    '/api/v1/me/locations': {
+      get: {
+        tags: ['Locations - Customer'],
+        summary: 'List own saved locations (default first, then lastUsedAt desc)',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Locations fetched' } },
+      },
+      post: {
+        tags: ['Locations - Customer'],
+        summary: 'Create a saved location (deduplicates within LOCATION_DUPLICATE_METERS or address+pincode)',
+        security: [{ bearerAuth: [] }],
+        responses: { 201: { description: 'Location saved' }, 409: errorResponse('Limit reached', 'LOCATION_LIMIT_REACHED', 'Maximum saved locations allowed') },
+      },
+    },
+    '/api/v1/me/locations/{id}': {
+      patch: {
+        tags: ['Locations - Customer'],
+        summary: 'Update saved location (does not alter past complaints)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Location updated' } },
+      },
+      delete: {
+        tags: ['Locations - Customer'],
+        summary: 'Soft delete saved location',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Location deleted' } },
+      },
+    },
+    '/api/v1/me/locations/{id}/default': {
+      patch: {
+        tags: ['Locations - Customer'],
+        summary: 'Set default saved location',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Default location updated' } },
+      },
+    },
+    '/api/v1/customers/{customerId}/locations': {
+      get: {
+        tags: ['Locations - Staff'],
+        summary: 'List customer saved locations (customer.manage or owning SALES)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'customerId', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Locations fetched' } },
+      },
+      post: {
+        tags: ['Locations - Staff'],
+        summary: 'Add saved location for customer (customer.manage or owning SALES)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'customerId', required: true, schema: { type: 'string' } }],
+        responses: { 201: { description: 'Location saved' } },
+      },
+    },
+    '/api/v1/customers/{customerId}/locations/{id}': {
+      patch: {
+        tags: ['Locations - Staff'],
+        summary: 'Update customer saved location (customer.manage)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { in: 'path', name: 'customerId', required: true, schema: { type: 'string' } },
+          { in: 'path', name: 'id', required: true, schema: { type: 'string' } },
+        ],
+        responses: { 200: { description: 'Location updated' } },
+      },
+      delete: {
+        tags: ['Locations - Staff'],
+        summary: 'Soft delete customer saved location (customer.manage)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { in: 'path', name: 'customerId', required: true, schema: { type: 'string' } },
+          { in: 'path', name: 'id', required: true, schema: { type: 'string' } },
+        ],
+        responses: { 200: { description: 'Location deleted' } },
+      },
+    },
+
+    // ================= MODULE 4.6: ASSIGNMENT & ENGINEER JOBS =================
+    '/api/v1/engineers': {
+      get: {
+        tags: ['Assignments & Engineers'],
+        summary: 'List active engineers with workload counts',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Engineers fetched' } },
+      },
+    },
+    '/api/v1/engineers/{id}/profile': {
+      put: {
+        tags: ['Assignments & Engineers'],
+        summary: 'Save engineer area, city, and skills',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Profile saved' } },
+      },
+    },
+    '/api/v1/engineers/{id}/workload': {
+      get: {
+        tags: ['Assignments & Engineers'],
+        summary: 'Get engineer workload counts',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Workload fetched' } },
+      },
+    },
+    '/api/v1/engineers/{id}/calendar': {
+      get: {
+        tags: ['Assignments & Engineers'],
+        summary: 'Get engineer calendar grouped by IST date (max 62 days)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { in: 'path', name: 'id', required: true, schema: { type: 'string' } },
+          { in: 'query', name: 'from', required: true, schema: { type: 'string', format: 'date-time' } },
+          { in: 'query', name: 'to', required: true, schema: { type: 'string', format: 'date-time' } },
+        ],
+        responses: { 200: { description: 'Calendar fetched' } },
+      },
+    },
+    '/api/v1/assignments': {
+      get: {
+        tags: ['Assignments & Engineers'],
+        summary: 'List assignments with filters and needsReassignment flag',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Assignments fetched' } },
+      },
+    },
+    '/api/v1/complaints/{id}/assignment': {
+      put: {
+        tags: ['Assignments & Engineers'],
+        summary: 'Assign or change complaint engineers (optimistic assignmentVersion lock)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Assigned' }, 409: errorResponse('Conflict', 'ASSIGNMENT_CONFLICT', 'Assignment conflict detected') },
+      },
+      delete: {
+        tags: ['Assignments & Engineers'],
+        summary: 'Unassign all engineers (ASSIGNED -> UNDER_REVIEW)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Unassigned' } },
+      },
+    },
+    '/api/v1/complaints/{id}/assignment-history': {
+      get: {
+        tags: ['Assignments & Engineers'],
+        summary: 'Get append-only assignment history',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'History fetched' } },
+      },
+    },
+    '/api/v1/reassignment-requests': {
+      get: {
+        tags: ['Assignments & Engineers'],
+        summary: 'List engineer reassignment requests',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Requests fetched' } },
+      },
+    },
+    '/api/v1/reassignment-requests/{requestId}': {
+      patch: {
+        tags: ['Assignments & Engineers'],
+        summary: 'Approve or reject a reassignment request',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'requestId', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Request decided' } },
+      },
+    },
+    '/api/v1/assignment-options': {
+      get: {
+        tags: ['Assignments & Engineers'],
+        summary: 'List configurable assignment options',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Options fetched' } },
+      },
+      post: {
+        tags: ['Assignments & Engineers'],
+        summary: 'Create assignment option (max 5 active)',
+        security: [{ bearerAuth: [] }],
+        responses: { 201: { description: 'Option created' }, 409: errorResponse('Limit reached', 'OPTION_LIMIT_REACHED', 'Maximum 5 active options allowed') },
+      },
+    },
+    '/api/v1/assignment-options/{id}': {
+      patch: {
+        tags: ['Assignments & Engineers'],
+        summary: 'Update assignment option',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Option updated' } },
+      },
+    },
+    '/api/v1/engineer/jobs': {
+      get: {
+        tags: ['Engineer Jobs'],
+        summary: 'List assigned jobs for logged-in engineer',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Jobs fetched' } },
+      },
+    },
+    '/api/v1/engineer/jobs/{id}': {
+      get: {
+        tags: ['Engineer Jobs'],
+        summary: 'Get assigned job detail',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Job fetched' }, 404: errorResponse('Not found', 'NOT_FOUND', 'Job not found') },
+      },
+    },
+    '/api/v1/engineer/jobs/{id}/start': {
+      post: {
+        tags: ['Engineer Jobs'],
+        summary: 'Start assigned job (ASSIGNED -> IN_PROGRESS)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Job started' } },
+      },
+    },
+    '/api/v1/engineer/jobs/{id}/updates': {
+      post: {
+        tags: ['Engineer Jobs'],
+        summary: 'Add service progress update',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 201: { description: 'Update added' } },
+      },
+    },
+    '/api/v1/engineer/jobs/{id}/complete': {
+      post: {
+        tags: ['Engineer Jobs'],
+        summary: 'Complete job (lead engineer only; IN_PROGRESS -> COMPLETED)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Job completed' } },
+      },
+    },
+    '/api/v1/engineer/jobs/{id}/reassignment-request': {
+      post: {
+        tags: ['Engineer Jobs'],
+        summary: 'Request reassignment for assigned job',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 201: { description: 'Request submitted' } },
+      },
+    },
+
+    // ================= MODULE 4.16: TASKS & REMINDERS =================
+    '/api/v1/tasks': {
+      get: {
+        tags: ['Tasks & Reminders'],
+        summary: 'Admin task list with bucket (new|today|upcoming) and filters',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Tasks fetched' } },
+      },
+      post: {
+        tags: ['Tasks & Reminders'],
+        summary: 'Create a WORK task (task.manage)',
+        security: [{ bearerAuth: [] }],
+        responses: { 201: { description: 'WORK task created' } },
+      },
+    },
+    '/api/v1/tasks/counts': {
+      get: {
+        tags: ['Tasks & Reminders'],
+        summary: 'Admin task counts (new, today, upcoming, overdue, pending)',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Counts fetched' } },
+      },
+    },
+    '/api/v1/tasks/history': {
+      get: {
+        tags: ['Tasks & Reminders'],
+        summary: 'Admin task history',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'History fetched' } },
+      },
+    },
+    '/api/v1/tasks/{id}': {
+      get: {
+        tags: ['Tasks & Reminders'],
+        summary: 'Get task detail',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Task fetched' } },
+      },
+      patch: {
+        tags: ['Tasks & Reminders'],
+        summary: 'Update open task',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Task updated' }, 409: errorResponse('Locked', 'TASK_LOCKED', 'Task cannot be edited') },
+      },
+    },
+    '/api/v1/engineer/tasks': {
+      get: {
+        tags: ['Tasks & Reminders'],
+        summary: 'Engineer task list by bucket (new|today|upcoming)',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Tasks fetched' } },
+      },
+    },
+    '/api/v1/engineer/tasks/counts': {
+      get: {
+        tags: ['Tasks & Reminders'],
+        summary: 'Engineer task counts',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Counts fetched' } },
+      },
+    },
+    '/api/v1/engineer/tasks/history': {
+      get: {
+        tags: ['Tasks & Reminders'],
+        summary: 'Engineer task history (including REASSIGNED entries)',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'History fetched' } },
+      },
+    },
+    '/api/v1/engineer/tasks/{id}': {
+      get: {
+        tags: ['Tasks & Reminders'],
+        summary: 'Get task detail (marks seenAt once)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Task fetched' } },
+      },
+    },
+    '/api/v1/service-categories': {
+      get: {
+        tags: ['Tasks & Reminders'],
+        summary: 'List service categories',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Categories fetched' } },
+      },
+      post: {
+        tags: ['Tasks & Reminders'],
+        summary: 'Create service category',
+        security: [{ bearerAuth: [] }],
+        responses: { 201: { description: 'Category created' } },
+      },
+    },
+    '/api/v1/service-categories/{id}': {
+      patch: {
+        tags: ['Tasks & Reminders'],
+        summary: 'Update service category',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Category updated' } },
+      },
+    },
+    '/api/v1/reminders': {
+      get: {
+        tags: ['Tasks & Reminders'],
+        summary: 'List reminders',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Reminders fetched' } },
+      },
+      post: {
+        tags: ['Tasks & Reminders'],
+        summary: 'Create CUSTOM or RULE reminder',
+        security: [{ bearerAuth: [] }],
+        responses: { 201: { description: 'Reminder created' } },
+      },
+    },
+    '/api/v1/reminders/{id}': {
+      patch: {
+        tags: ['Tasks & Reminders'],
+        summary: 'Update reminder',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Reminder updated' } },
+      },
+    },
+    '/api/v1/notifications': {
+      get: {
+        tags: ['Tasks & Reminders'],
+        summary: 'List own notifications',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Notifications fetched' } },
+      },
+    },
+    '/api/v1/notifications/unread-count': {
+      get: {
+        tags: ['Tasks & Reminders'],
+        summary: 'Get unread notification count',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Unread count fetched' } },
+      },
+    },
+    '/api/v1/notifications/{id}/read': {
+      patch: {
+        tags: ['Tasks & Reminders'],
+        summary: 'Mark notification as read',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Marked as read' } },
+      },
+    },
+    '/api/v1/notifications/{id}/complete': {
+      patch: {
+        tags: ['Tasks & Reminders'],
+        summary: 'Mark notification as complete',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Marked as complete' } },
       },
     },
   },

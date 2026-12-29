@@ -195,7 +195,7 @@ describe('Module 4.3: Customer Management', () => {
     expect(enqHist.body.data.items[0].title).toContain('matched by mobile');
 
     const reserved = await request(app)
-      .get(`/api/v1/customers/${custId}/history?section=complaints`)
+      .get(`/api/v1/customers/${custId}/history?section=payments`)
       .set('Authorization', `Bearer ${admin.token}`);
     expect(reserved.body.data.available).toBe(false);
     expect(reserved.body.data.items).toEqual([]);
