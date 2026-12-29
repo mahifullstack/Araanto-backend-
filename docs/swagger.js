@@ -74,6 +74,10 @@ const swaggerSpec = {
     { name: 'Assignments & Engineers', description: 'Admin engineer workload, assignment, and options' },
     { name: 'Engineer Jobs', description: 'Assigned job workflow for engineers' },
     { name: 'Tasks & Reminders', description: 'New/Today/Upcoming tasks, service categories, reminders, and notifications' },
+    { name: 'Ticket Time & Aging', description: 'Module 4.17: Duration tracking, aging filters, timelines, time reports, and accept/visit actions' },
+    { name: 'Ticket Closure & Reopen', description: 'Module 4.18: Customer/Admin closure, closure-control flag, reopen, and closure history' },
+    { name: 'Feedback & Google Review', description: 'Module 4.18: Customer feedback, reports, Google Review URL setting, and engineer share tracking' },
+    { name: 'Assets Management', description: 'Module 4.28: Asset categories, asset register, status, private files, history, and ticket linking' },
   ],
   components: {
     securitySchemes: {
@@ -2032,6 +2036,690 @@ const swaggerSpec = {
         security: [{ bearerAuth: [] }],
         parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
         responses: { 200: { description: 'Marked as complete' } },
+      },
+    },
+    // ===================== MODULE 4.17: TICKET TIME & AGING =====================
+    '/api/v1/tickets/aging': {
+      get: {
+        tags: ['Ticket Time & Aging'],
+        summary: 'List tickets filtered by age (open or resolved)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { in: 'query', name: 'ageFrom', schema: { type: 'integer' } },
+          { in: 'query', name: 'ageTo', schema: { type: 'integer' } },
+          { in: 'query', name: 'agePreset', schema: { type: 'string', example: '0-1' } },
+          { in: 'query', name: 'ageState', schema: { type: 'string', enum: ['open', 'resolved'], default: 'open' } },
+          { in: 'query', name: 'sort', schema: { type: 'string', enum: ['oldest', 'newest'], default: 'oldest' } },
+          { in: 'query', name: 'status', schema: { type: 'string' } },
+          { in: 'query', name: 'priority', schema: { type: 'string' } },
+          { in: 'query', name: 'page', schema: { type: 'integer', default: 1 } },
+          { in: 'query', name: 'limit', schema: { type: 'integer', default: 20 } },
+        ],
+        responses: { 200: { description: 'Aging tickets fetched' } },
+      },
+    },
+    '/api/v1/tickets/aging/summary': {
+      get: {
+        tags: ['Ticket Time & Aging'],
+        summary: 'Get ticket counts per age preset bucket',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { in: 'query', name: 'ageState', schema: { type: 'string', enum: ['open', 'resolved'], default: 'open' } },
+          { in: 'query', name: 'priority', schema: { type: 'string' } },
+          { in: 'query', name: 'categoryId', schema: { type: 'string' } },
+        ],
+        responses: { 200: { description: 'Aging summary fetched' } },
+      },
+    },
+    '/api/v1/tickets/time-report': {
+      get: {
+        tags: ['Ticket Time & Aging'],
+        summary: 'Get average/median response, service, and resolution times (IST, max 366 days)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { in: 'query', name: 'from', schema: { type: 'string', example: '2026-01-01' } },
+          { in: 'query', name: 'to', schema: { type: 'string', example: '2026-01-31' } },
+          { in: 'query', name: 'engineerId', schema: { type: 'string' } },
+          { in: 'query', name: 'categoryId', schema: { type: 'string' } },
+        ],
+        responses: { 200: { description: 'Time report fetched' } },
+      },
+    },
+    '/api/v1/tickets/{id}/timeline': {
+      get: {
+        tags: ['Ticket Time & Aging'],
+        summary: 'Get full chronological ticket timeline (Admin)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Timeline fetched' } },
+      },
+    },
+    '/api/v1/engineer/jobs/{id}/accept': {
+      post: {
+        tags: ['Ticket Time & Aging'],
+        summary: 'Engineer accepts assigned job (requires ENABLE_ENGINEER_ACCEPT=true)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: {
+          200: { description: 'Job accepted (idempotent)' },
+          403: { description: 'FEATURE_DISABLED' },
+        },
+      },
+    },
+    '/api/v1/engineer/jobs/{id}/visit': {
+      post: {
+        tags: ['Ticket Time & Aging'],
+        summary: 'Engineer marks first arrival on site (idempotent)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Arrival recorded' } },
+      },
+    },
+    '/api/v1/engineer/jobs/{id}/timeline': {
+      get: {
+        tags: ['Ticket Time & Aging'],
+        summary: 'Get ticket timeline for assigned job (Engineer)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Timeline fetched' } },
+      },
+    },
+    '/api/v1/me/complaints/{id}/timeline': {
+      get: {
+        tags: ['Ticket Time & Aging'],
+        summary: 'Get simplified customer ticket timeline',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Customer timeline fetched' } },
+      },
+    },
+    // ===================== MODULE 4.18: CLOSURE, FEEDBACK & REVIEW =====================
+    '/api/v1/me/complaints/{id}/close': {
+      post: {
+        tags: ['Ticket Closure & Reopen'],
+        summary: 'Customer closes eligible COMPLETED ticket',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: { remarks: { type: 'string', maxLength: 1000 } },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Ticket closed' },
+          403: { description: 'ADMIN_CLOSURE_REQUIRED or FEATURE_DISABLED' },
+        },
+      },
+    },
+    '/api/v1/me/complaints/{id}/reopen': {
+      post: {
+        tags: ['Ticket Closure & Reopen'],
+        summary: 'Customer reopens ticket (if CUSTOMER_REOPEN_ENABLED=true and within window)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['reason'],
+                properties: { reason: { type: 'string', minLength: 5, maxLength: 500 } },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Ticket reopened' } },
+      },
+    },
+    '/api/v1/tickets/pending-closure': {
+      get: {
+        tags: ['Ticket Closure & Reopen'],
+        summary: 'List COMPLETED tickets awaiting closure (Admin)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { in: 'query', name: 'page', schema: { type: 'integer', default: 1 } },
+          { in: 'query', name: 'limit', schema: { type: 'integer', default: 20 } },
+        ],
+        responses: { 200: { description: 'Pending closure tickets fetched' } },
+      },
+    },
+    '/api/v1/tickets/{id}/close': {
+      post: {
+        tags: ['Ticket Closure & Reopen'],
+        summary: 'Admin closes a COMPLETED ticket (remarks required)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['remarks'],
+                properties: { remarks: { type: 'string', minLength: 1, maxLength: 1000 } },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Ticket closed' } },
+      },
+    },
+    '/api/v1/tickets/{id}/reopen': {
+      post: {
+        tags: ['Ticket Closure & Reopen'],
+        summary: 'Admin reopens COMPLETED/CLOSED ticket (archives cycle, increments cycle)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['reason'],
+                properties: { reason: { type: 'string', minLength: 5, maxLength: 500 } },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Ticket reopened' } },
+      },
+    },
+    '/api/v1/tickets/{id}/closure-control': {
+      patch: {
+        tags: ['Ticket Closure & Reopen'],
+        summary: 'Toggle adminClosureRequired flag before CLOSED',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['adminClosureRequired'],
+                properties: { adminClosureRequired: { type: 'boolean' } },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Closure control updated' } },
+      },
+    },
+    '/api/v1/tickets/{id}/closure-history': {
+      get: {
+        tags: ['Ticket Closure & Reopen'],
+        summary: 'Get closure history across cycles',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Closure history fetched' } },
+      },
+    },
+    '/api/v1/me/complaints/{id}/feedback': {
+      post: {
+        tags: ['Feedback & Google Review'],
+        summary: 'Customer submits feedback (once per cycle, always returns review URL)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['rating'],
+                properties: {
+                  rating: { type: 'integer', minimum: 1, maximum: 5 },
+                  remarks: { type: 'string', maxLength: 1000 },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          201: { description: 'Feedback submitted' },
+          409: { description: 'DUPLICATE_RESOURCE' },
+        },
+      },
+      get: {
+        tags: ['Feedback & Google Review'],
+        summary: 'Customer views own feedback and review URL for ticket',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Feedback fetched' } },
+      },
+    },
+    '/api/v1/feedback': {
+      get: {
+        tags: ['Feedback & Google Review'],
+        summary: 'List customer feedback (Admin, feedback.view)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { in: 'query', name: 'customerId', schema: { type: 'string' } },
+          { in: 'query', name: 'engineerId', schema: { type: 'string' } },
+          { in: 'query', name: 'categoryId', schema: { type: 'string' } },
+          { in: 'query', name: 'rating', schema: { type: 'integer', minimum: 1, maximum: 5 } },
+          { in: 'query', name: 'from', schema: { type: 'string', example: '2026-01-01' } },
+          { in: 'query', name: 'to', schema: { type: 'string', example: '2026-01-31' } },
+          { in: 'query', name: 'page', schema: { type: 'integer', default: 1 } },
+          { in: 'query', name: 'limit', schema: { type: 'integer', default: 20 } },
+        ],
+        responses: { 200: { description: 'Feedback list fetched' } },
+      },
+    },
+    '/api/v1/feedback/summary': {
+      get: {
+        tags: ['Feedback & Google Review'],
+        summary: 'Get feedback summary, average, per-rating, by engineer/category, share count',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { in: 'query', name: 'from', schema: { type: 'string' } },
+          { in: 'query', name: 'to', schema: { type: 'string' } },
+        ],
+        responses: { 200: { description: 'Feedback summary fetched' } },
+      },
+    },
+    '/api/v1/settings/google-review-url': {
+      get: {
+        tags: ['Feedback & Google Review'],
+        summary: 'Get configured Google Review URL',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Google Review URL fetched' } },
+      },
+      put: {
+        tags: ['Feedback & Google Review'],
+        summary: 'Set Google Review URL (https + allowed Google host)',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['url'],
+                properties: { url: { type: 'string', example: 'https://g.page/r/araanto-review/review' } },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Google Review URL updated' } },
+      },
+    },
+    '/api/v1/engineer/jobs/{id}/review-link': {
+      get: {
+        tags: ['Feedback & Google Review'],
+        summary: 'Engineer gets Google Review link & ready message after completion',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: {
+          200: { description: 'Review link fetched' },
+          409: { description: 'REVIEW_LINK_NOT_CONFIGURED' },
+        },
+      },
+    },
+    '/api/v1/engineer/jobs/{id}/review-link/shared': {
+      post: {
+        tags: ['Feedback & Google Review'],
+        summary: 'Record that engineer shared the Google Review link',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Share recorded' } },
+      },
+    },
+    // ===================== MODULE 4.28: ASSET MANAGEMENT =====================
+    '/api/v1/asset-categories': {
+      get: {
+        tags: ['Assets Management'],
+        summary: 'List asset categories (asset.view)',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Asset categories fetched' } },
+      },
+      post: {
+        tags: ['Assets Management'],
+        summary: 'Create asset category (asset.manage)',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['name'],
+                properties: {
+                  name: { type: 'string', example: 'CCTV' },
+                  types: { type: 'array', items: { type: 'string' }, example: ['Dome', 'Bullet'] },
+                  sortOrder: { type: 'integer', default: 0 },
+                },
+              },
+            },
+          },
+        },
+        responses: { 201: { description: 'Asset category created' } },
+      },
+    },
+    '/api/v1/asset-categories/{id}': {
+      patch: {
+        tags: ['Assets Management'],
+        summary: 'Update asset category (asset.manage)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Asset category updated' } },
+      },
+    },
+    '/api/v1/assets': {
+      post: {
+        tags: ['Assets Management'],
+        summary: 'Register asset against customer or completed WORK ticket (asset.manage)',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['name', 'categoryId'],
+                properties: {
+                  customerId: { type: 'string' },
+                  workTicketId: { type: 'string' },
+                  name: { type: 'string', example: 'Main Gate Camera 2' },
+                  categoryId: { type: 'string' },
+                  type: { type: 'string', example: 'Bullet' },
+                  brand: { type: 'string', example: 'Hikvision' },
+                  model: { type: 'string' },
+                  serialNumber: { type: 'string', example: 'HK-001-ABC' },
+                  savedLocationId: { type: 'string' },
+                  placement: { type: 'string', example: 'Main gate, camera 2' },
+                  installedOn: { type: 'string', format: 'date-time' },
+                  warrantyEndDate: { type: 'string', format: 'date-time' },
+                },
+              },
+            },
+          },
+        },
+        responses: { 201: { description: 'Asset registered' } },
+      },
+      get: {
+        tags: ['Assets Management'],
+        summary: 'List & search assets (asset.view)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { in: 'query', name: 'customerId', schema: { type: 'string' } },
+          { in: 'query', name: 'categoryId', schema: { type: 'string' } },
+          { in: 'query', name: 'status', schema: { type: 'string', enum: ['ACTIVE', 'UNDER_REPAIR', 'INACTIVE', 'REPLACED', 'REMOVED'] } },
+          { in: 'query', name: 'search', schema: { type: 'string' } },
+          { in: 'query', name: 'page', schema: { type: 'integer', default: 1 } },
+          { in: 'query', name: 'limit', schema: { type: 'integer', default: 20 } },
+        ],
+        responses: { 200: { description: 'Assets fetched' } },
+      },
+    },
+    '/api/v1/assets/{id}': {
+      get: {
+        tags: ['Assets Management'],
+        summary: 'Get asset details (asset.view)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Asset fetched' } },
+      },
+      patch: {
+        tags: ['Assets Management'],
+        summary: 'Update asset fields (asset.manage)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Asset updated' } },
+      },
+    },
+    '/api/v1/assets/{id}/status': {
+      patch: {
+        tags: ['Assets Management'],
+        summary: 'Change asset status (REPLACED requires replacedByAssetId of same customer)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['status', 'reason'],
+                properties: {
+                  status: { type: 'string', enum: ['ACTIVE', 'UNDER_REPAIR', 'INACTIVE', 'REPLACED', 'REMOVED'] },
+                  reason: { type: 'string' },
+                  replacedByAssetId: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Asset status updated' } },
+      },
+    },
+    '/api/v1/assets/{id}/files': {
+      post: {
+        tags: ['Assets Management'],
+        summary: 'Upload private asset file (JPEG, PNG, WEBP, PDF)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'multipart/form-data': {
+              schema: {
+                type: 'object',
+                required: ['file'],
+                properties: { file: { type: 'string', format: 'binary' } },
+              },
+            },
+          },
+        },
+        responses: { 201: { description: 'File uploaded' } },
+      },
+    },
+    '/api/v1/assets/{id}/files/{fileId}': {
+      patch: {
+        tags: ['Assets Management'],
+        summary: 'Toggle visibleToCustomer on asset file',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { in: 'path', name: 'id', required: true, schema: { type: 'string' } },
+          { in: 'path', name: 'fileId', required: true, schema: { type: 'string' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['visibleToCustomer'],
+                properties: { visibleToCustomer: { type: 'boolean' } },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Visibility updated' } },
+      },
+      delete: {
+        tags: ['Assets Management'],
+        summary: 'Delete asset file',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { in: 'path', name: 'id', required: true, schema: { type: 'string' } },
+          { in: 'path', name: 'fileId', required: true, schema: { type: 'string' } },
+        ],
+        responses: { 200: { description: 'File deleted' } },
+      },
+    },
+    '/api/v1/assets/files/{id}/{fileId}': {
+      get: {
+        tags: ['Assets Management'],
+        summary: 'Stream private asset file via HMAC-signed URL (public, verified by exp & sig)',
+        parameters: [
+          { in: 'path', name: 'id', required: true, schema: { type: 'string' } },
+          { in: 'path', name: 'fileId', required: true, schema: { type: 'string' } },
+          { in: 'query', name: 'exp', required: true, schema: { type: 'integer' } },
+          { in: 'query', name: 'sig', required: true, schema: { type: 'string' } },
+        ],
+        responses: {
+          200: { description: 'Private file stream' },
+          403: { description: 'MEDIA_LINK_INVALID (expired or invalid signature)' },
+        },
+      },
+    },
+    '/api/v1/attachments/stream/{complaintId}/{attachmentId}': {
+      get: {
+        tags: ['Complaints - Attachments'],
+        summary: 'Stream private complaint attachment via HMAC-signed URL (supports Range requests)',
+        parameters: [
+          { in: 'path', name: 'complaintId', required: true, schema: { type: 'string' } },
+          { in: 'path', name: 'attachmentId', required: true, schema: { type: 'string' } },
+          { in: 'query', name: 'exp', required: true, schema: { type: 'integer' } },
+          { in: 'query', name: 'sig', required: true, schema: { type: 'string' } },
+        ],
+        responses: {
+          200: { description: 'Private attachment stream' },
+          206: { description: 'Partial content stream (Range request)' },
+          403: { description: 'MEDIA_LINK_INVALID (expired or invalid signature)' },
+        },
+      },
+    },
+    '/api/v1/assets/{id}/files/{fileId}/url': {
+      get: {
+        tags: ['Assets Management'],
+        summary: 'Get short-lived signed URL for asset file (Admin)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { in: 'path', name: 'id', required: true, schema: { type: 'string' } },
+          { in: 'path', name: 'fileId', required: true, schema: { type: 'string' } },
+        ],
+        responses: { 200: { description: 'Signed URL generated' } },
+      },
+    },
+    '/api/v1/assets/{id}/history': {
+      get: {
+        tags: ['Assets Management'],
+        summary: 'Get asset history (tickets, activity, repairs, challans)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { in: 'path', name: 'id', required: true, schema: { type: 'string' } },
+          { in: 'query', name: 'section', schema: { type: 'string', enum: ['tickets', 'activity', 'repairs', 'challans'] } },
+          { in: 'query', name: 'page', schema: { type: 'integer', default: 1 } },
+          { in: 'query', name: 'limit', schema: { type: 'integer', default: 20 } },
+        ],
+        responses: { 200: { description: 'Asset history fetched' } },
+      },
+    },
+    '/api/v1/tickets/{id}/asset': {
+      put: {
+        tags: ['Assets Management'],
+        summary: 'Link asset to non-CLOSED ticket (sets adminClosureRequired=true)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['assetId'],
+                properties: { assetId: { type: 'string' } },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Asset linked' } },
+      },
+      delete: {
+        tags: ['Assets Management'],
+        summary: 'Unlink asset from non-CLOSED ticket (keeps adminClosureRequired=true)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['reason'],
+                properties: { reason: { type: 'string' } },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Asset unlinked' } },
+      },
+    },
+    '/api/v1/me/assets': {
+      get: {
+        tags: ['Assets Management'],
+        summary: 'Customer lists own assets (limited fields)',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Customer assets fetched' } },
+      },
+    },
+    '/api/v1/me/assets/{id}': {
+      get: {
+        tags: ['Assets Management'],
+        summary: 'Customer views own asset detail',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Asset fetched' } },
+      },
+    },
+    '/api/v1/me/assets/{id}/history': {
+      get: {
+        tags: ['Assets Management'],
+        summary: 'Customer views own asset history',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Asset history fetched' } },
+      },
+    },
+    '/api/v1/me/assets/{id}/files/{fileId}/url': {
+      get: {
+        tags: ['Assets Management'],
+        summary: 'Customer gets signed URL for visible asset file',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { in: 'path', name: 'id', required: true, schema: { type: 'string' } },
+          { in: 'path', name: 'fileId', required: true, schema: { type: 'string' } },
+        ],
+        responses: { 200: { description: 'Signed URL generated' } },
+      },
+    },
+    '/api/v1/engineer/jobs/{id}/asset': {
+      get: {
+        tags: ['Assets Management'],
+        summary: 'Engineer views asset summary & recent history for assigned job',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Job asset fetched' } },
+      },
+    },
+    '/api/v1/engineer/jobs/{id}/asset/history': {
+      get: {
+        tags: ['Assets Management'],
+        summary: 'Engineer views full asset history for assigned job',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Job asset history fetched' } },
+      },
+    },
+    '/api/v1/engineer/jobs/{id}/asset/files/{fileId}/url': {
+      get: {
+        tags: ['Assets Management'],
+        summary: 'Engineer gets signed URL for asset file of assigned job',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { in: 'path', name: 'id', required: true, schema: { type: 'string' } },
+          { in: 'path', name: 'fileId', required: true, schema: { type: 'string' } },
+        ],
+        responses: { 200: { description: 'Signed URL generated' } },
       },
     },
   },
