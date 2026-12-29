@@ -52,6 +52,9 @@ const invoiceRoutes = require('./invoice.routes');
 const paymentRoutes = require('./payment.routes');
 const myBillingRoutes = require('./myBilling.routes');
 const billingSyncRoutes = require('./billingSync.routes');
+const myTrackingRoutes = require('./myTracking.routes');
+const employeeLocationRoutes = require('./employeeLocation.routes');
+const employeeLocationController = require('../controllers/employeeLocation.controller');
 const invoiceController = require('../controllers/invoice.controller');
 const ledgerController = require('../controllers/ledger.controller');
 const financialReportController = require('../controllers/financialReport.controller');
@@ -111,8 +114,18 @@ router.use('/documents', documentRoutes);
 router.use('/me/documents', myDocumentRoutes);
 router.use('/invoices', invoiceRoutes);
 router.use('/payments', paymentRoutes);
+router.use('/me/tracking', myTrackingRoutes);
 router.use('/me', myBillingRoutes);
 router.use('/billing-sync', billingSyncRoutes);
+router.use('/employee-locations', employeeLocationRoutes);
+router.get(
+  '/complaints/:id/nearby-engineers',
+  authenticate,
+  authorize(ROLES.SUPER_ADMIN, ROLES.ADMIN),
+  requirePermission(PERMISSIONS.LOCATION_VIEW),
+  validateObjectIdParam('id'),
+  employeeLocationController.getNearbyEngineers
+);
 router.get(
   '/credit-notes',
   authenticate,

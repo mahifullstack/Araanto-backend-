@@ -36,6 +36,8 @@ const PERMISSIONS = Object.freeze({
   DOCUMENT_MANAGE: 'document.manage',
   BILLING_SYNC_VIEW: 'billing.sync.view',
   BILLING_SYNC_MANAGE: 'billing.sync.manage',
+  LOCATION_VIEW: 'location.view',
+  LOCATION_HISTORY: 'location.history',
 });
 
 const PERMISSION_VALUES = Object.freeze(Object.values(PERMISSIONS));
@@ -78,6 +80,8 @@ const DEFAULT_ROLE_PERMISSIONS = Object.freeze({
     PERMISSIONS.FINANCE_CANCEL,
     PERMISSIONS.BILLING_SYNC_VIEW,
     PERMISSIONS.BILLING_SYNC_MANAGE,
+    PERMISSIONS.LOCATION_VIEW,
+    PERMISSIONS.LOCATION_HISTORY,
   ],
   [ROLES.SALES]: [],
   [ROLES.ENGINEER]: [],

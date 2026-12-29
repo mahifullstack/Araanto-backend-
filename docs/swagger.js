@@ -86,6 +86,7 @@ const swaggerSpec = {
     { name: 'Document Management', description: 'Module 4.9: Customer bills & documents, private storage, signed URLs, replace, archive/restore' },
     { name: 'Accounting & Finance', description: 'Module 4.22: Invoices, credit notes, payments, customer ledger, challan charges, and financial reports' },
     { name: 'Billing Sync', description: 'Module 4.23: External billing software adapter, CSV/XLSX import preview & confirm, export, conflicts, outbox' },
+    { name: 'Employee Location Tracking', description: 'Module 4.11: Consent-based duty tracking, batched points, live/stale status, history view logs, nearby engineers' },
   ],
   components: {
     securitySchemes: {
@@ -3426,6 +3427,40 @@ const swaggerSpec = {
     },
     '/api/v1/billing-sync/outbox/{id}/retry': {
       post: { tags: ['Billing Sync'], summary: 'Retry outbox push item', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Retried' } } },
+    },
+    // ===================== MODULE 4.11: EMPLOYEE LOCATION TRACKING =====================
+    '/api/v1/me/tracking/status': {
+      get: { tags: ['Employee Location Tracking'], summary: 'Employee views own tracking status & consent', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/me/tracking/consent': {
+      post: { tags: ['Employee Location Tracking'], summary: 'Accept or withdraw tracking consent', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/me/tracking/duty/start': {
+      post: { tags: ['Employee Location Tracking'], summary: 'Start duty session (requires current consent)', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Started' }, 403: { description: 'CONSENT_REQUIRED' } } },
+    },
+    '/api/v1/me/tracking/duty/stop': {
+      post: { tags: ['Employee Location Tracking'], summary: 'Stop active duty session', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Stopped' } } },
+    },
+    '/api/v1/me/tracking/points': {
+      post: { tags: ['Employee Location Tracking'], summary: 'Upload batch of location points inside duty session', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Processed' } } },
+    },
+    '/api/v1/me/tracking/permission': {
+      put: { tags: ['Employee Location Tracking'], summary: 'Report OS location permission status', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/me/tracking/history': {
+      get: { tags: ['Employee Location Tracking'], summary: 'Employee views own location history (IST date)', security: [{ bearerAuth: [] }], parameters: [{ in: 'query', name: 'date', schema: { type: 'string', example: '2026-12-29' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/employee-locations': {
+      get: { tags: ['Employee Location Tracking'], summary: 'Admin lists employees with live/stale/off-duty status', security: [{ bearerAuth: [] }], parameters: [{ in: 'query', name: 'role', schema: { type: 'string', enum: ['SALES', 'ENGINEER'] } }, { in: 'query', name: 'status', schema: { type: 'string', enum: ['ON_DUTY_LIVE', 'ON_DUTY_STALE', 'OFF_DUTY', 'NO_CONSENT'] } }, { in: 'query', name: 'search', schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/employee-locations/{userId}': {
+      get: { tags: ['Employee Location Tracking'], summary: 'Admin views employee latest location (logged)', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'userId', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/employee-locations/{userId}/history': {
+      get: { tags: ['Employee Location Tracking'], summary: 'Admin views employee history for IST date (logged)', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'userId', required: true, schema: { type: 'string' } }, { in: 'query', name: 'date', schema: { type: 'string', example: '2026-12-29' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/complaints/{id}/nearby-engineers': {
+      get: { tags: ['Employee Location Tracking'], summary: 'Suggest ON_DUTY_LIVE engineers near complaint coordinates', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
     },
   },
 };

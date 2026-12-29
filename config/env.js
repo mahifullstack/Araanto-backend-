@@ -106,6 +106,13 @@ const envSchema = z
     BILLING_SYNC_INTERVAL_MINUTES: z.coerce.number().int().min(1).max(1440).default(30),
     BILLING_IMPORT_MAX_MB: z.coerce.number().int().min(1).max(50).default(10),
     BILLING_IMPORT_MAX_ROWS: z.coerce.number().int().min(1).max(50000).default(5000),
+    LOCATION_TRACKING_ENABLED: booleanStringDefaultTrue,
+    LOCATION_INTERVAL_SECONDS: z.coerce.number().int().min(30).max(3600).default(300),
+    LOCATION_STALE_MINUTES: z.coerce.number().int().min(1).max(120).default(15),
+    LOCATION_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+    LOCATION_MAX_BATCH: z.coerce.number().int().min(1).max(500).default(100),
+    DUTY_MAX_HOURS: z.coerce.number().int().min(1).max(24).default(14),
+    CONSENT_VERSION: z.coerce.number().int().min(1).default(1),
   })
   .superRefine((data, ctx) => {
     const clientUrls = (data.CLIENT_URLS || '*')
