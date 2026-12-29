@@ -80,6 +80,32 @@ const envSchema = z
     REOPEN_WINDOW_DAYS: z.coerce.number().int().min(1).max(365).default(7),
     ASSET_MAX_FILES: z.coerce.number().int().min(1).max(50).default(10),
     ASSET_FILE_MAX_MB: z.coerce.number().int().min(1).max(50).default(8),
+    CHALLAN_PREFIX: z.string().trim().min(1).max(10).default('CH'),
+    COMPANY_NAME: z.string().trim().default('Araanto International'),
+    COMPANY_ADDRESS: z.string().trim().optional().default(''),
+    COMPANY_PHONE: z.string().trim().optional().default(''),
+    CHALLAN_FILE_MAX_MB: z.coerce.number().int().min(1).max(50).default(8),
+    DISPATCH_PREFIX: z.string().trim().min(1).max(10).default('DSP'),
+    DISPATCH_FILE_MAX_MB: z.coerce.number().int().min(1).max(50).default(8),
+    REPAIR_PREFIX: z.string().trim().min(1).max(10).default('REP'),
+    REPAIR_MAX_PHOTOS: z.coerce.number().int().min(1).max(50).default(10),
+    REPAIR_PHOTO_MAX_MB: z.coerce.number().int().min(1).max(50).default(8),
+    REPAIR_PENDING_DAYS: z.coerce.number().int().min(1).max(90).default(3),
+    ENGINEER_CHALLAN_PREFIX: z.string().trim().min(1).max(10).default('ECH'),
+    ALLOW_NEGATIVE_STOCK: booleanString,
+    ITEM_FILE_MAX_MB: z.coerce.number().int().min(1).max(25).default(5),
+    DOCUMENT_MAX_MB: z.coerce.number().int().min(1).max(50).default(10),
+    DOCUMENT_MAX_PER_UPLOAD: z.coerce.number().int().min(1).max(20).default(5),
+    INVOICE_PREFIX_PAKKA: z.string().trim().min(1).max(10).default('INV'),
+    INVOICE_PREFIX_KACHA: z.string().trim().min(1).max(10).default('KB'),
+    RECEIPT_PREFIX: z.string().trim().min(1).max(10).default('RCT'),
+    FINANCE_FILE_MAX_MB: z.coerce.number().int().min(1).max(50).default(10),
+    BILLING_ADAPTER: z.enum(['file', 'mock']).default('file'),
+    BILLING_SYNC_DIRECTION: z.enum(['PULL', 'PUSH', 'BOTH']).default('PULL'),
+    BILLING_SYNC_ENABLED: booleanString,
+    BILLING_SYNC_INTERVAL_MINUTES: z.coerce.number().int().min(1).max(1440).default(30),
+    BILLING_IMPORT_MAX_MB: z.coerce.number().int().min(1).max(50).default(10),
+    BILLING_IMPORT_MAX_ROWS: z.coerce.number().int().min(1).max(50000).default(5000),
   })
   .superRefine((data, ctx) => {
     const clientUrls = (data.CLIENT_URLS || '*')
@@ -149,6 +175,14 @@ const envSchema = z
           code: z.ZodIssueCode.custom,
           path: ['SMS_PROVIDER'],
           message: 'In production, SMS_PROVIDER cannot be "console"',
+        });
+      }
+
+      if (data.BILLING_ADAPTER === 'mock') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['BILLING_ADAPTER'],
+          message: 'In production, BILLING_ADAPTER cannot be "mock"',
         });
       }
     }

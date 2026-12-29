@@ -236,7 +236,7 @@ describe('Module 4.28 — Section 15 End-to-End Acceptance Test', () => {
       .set('Authorization', `Bearer ${engToken}`);
     expect(engHist.status).toBe(200);
     expect(engHist.body.data.tickets.items.length).toBe(2);
-    expect(engHist.body.data.repairs.available).toBe(false);
+    expect(engHist.body.data.repairs.available).toBe(true);
     expect(engHist.body.data.challans.available).toBe(false);
 
     // 6. Admin marks asset REPLACED; new ticket for it is rejected

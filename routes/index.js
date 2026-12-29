@@ -31,6 +31,35 @@ const settingRoutes = require('./setting.routes');
 const assetCategoryRoutes = require('./assetCategory.routes');
 const assetRoutes = require('./asset.routes');
 const myAssetRoutes = require('./myAsset.routes');
+const challanRoutes = require('./challan.routes');
+const myChallanRoutes = require('./myChallan.routes');
+const dispatchRoutes = require('./dispatch.routes');
+const { repairCategoryRoutes, repairLocationRoutes } = require('./repairMaster.routes');
+const repairRoutes = require('./repair.routes');
+const staffRepairRoutes = require('./staffRepair.routes');
+const myRepairRoutes = require('./myRepair.routes');
+const engineerChallanRoutes = require('./engineerChallan.routes');
+const { engineerChallanReviewRoutes, reconciliationRoutes } = require('./reconciliation.routes');
+const authenticate = require('../middlewares/authenticate');
+const { authorize, requirePermission } = require('../middlewares/authorize');
+const { ROLES, PERMISSIONS } = require('../config/constants');
+const repairReportController = require('../controllers/repairReport.controller');
+const { invCategoryRoutes, godownRoutes, supplierRoutes, itemRoutes } = require('./inventoryMaster.routes');
+const stockRoutes = require('./stock.routes');
+const documentRoutes = require('./document.routes');
+const myDocumentRoutes = require('./myDocument.routes');
+const invoiceRoutes = require('./invoice.routes');
+const paymentRoutes = require('./payment.routes');
+const myBillingRoutes = require('./myBilling.routes');
+const billingSyncRoutes = require('./billingSync.routes');
+const invoiceController = require('../controllers/invoice.controller');
+const ledgerController = require('../controllers/ledger.controller');
+const financialReportController = require('../controllers/financialReport.controller');
+const validate = require('../middlewares/validate');
+const { openingBalanceSchema, adjustmentSchema } = require('../utils/validations/payment.validation');
+const { validateObjectIdParam } = require('../utils/validations/user.validation');
+const stockController = require('../controllers/stock.controller');
+const inventoryReportController = require('../controllers/inventoryReport.controller');
 
 const router = express.Router();
 
@@ -62,6 +91,88 @@ router.use('/settings', settingRoutes);
 router.use('/asset-categories', assetCategoryRoutes);
 router.use('/assets', assetRoutes);
 router.use('/me/assets', myAssetRoutes);
+router.use('/challans', challanRoutes);
+router.use('/me/challans', myChallanRoutes);
+router.use('/dispatches', dispatchRoutes);
+router.use('/repair-categories', repairCategoryRoutes);
+router.use('/repair-locations', repairLocationRoutes);
+router.use('/repairs', repairRoutes);
+router.use('/staff/repairs', staffRepairRoutes);
+router.use('/me/repairs', myRepairRoutes);
+router.use('/engineer', engineerChallanRoutes);
+router.use('/engineer-challans', engineerChallanReviewRoutes);
+router.use('/reconciliations', reconciliationRoutes);
+router.use('/inventory-categories', invCategoryRoutes);
+router.use('/godowns', godownRoutes);
+router.use('/suppliers', supplierRoutes);
+router.use('/items', itemRoutes);
+router.use('/stock', stockRoutes);
+router.use('/documents', documentRoutes);
+router.use('/me/documents', myDocumentRoutes);
+router.use('/invoices', invoiceRoutes);
+router.use('/payments', paymentRoutes);
+router.use('/me', myBillingRoutes);
+router.use('/billing-sync', billingSyncRoutes);
+router.get(
+  '/credit-notes',
+  authenticate,
+  authorize(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.ACCOUNTANT),
+  requirePermission(PERMISSIONS.FINANCE_VIEW),
+  invoiceController.listCreditNotes
+);
+router.get(
+  '/customers/:id/ledger',
+  authenticate,
+  authorize(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.ACCOUNTANT),
+  requirePermission(PERMISSIONS.FINANCE_VIEW),
+  validateObjectIdParam('id'),
+  ledgerController.getStatement
+);
+router.post(
+  '/customers/:id/ledger/opening',
+  authenticate,
+  authorize(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.ACCOUNTANT),
+  requirePermission(PERMISSIONS.FINANCE_MANAGE),
+  validateObjectIdParam('id'),
+  validate(openingBalanceSchema),
+  ledgerController.setOpeningBalance
+);
+router.post(
+  '/customers/:id/ledger/adjustments',
+  authenticate,
+  authorize(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.ACCOUNTANT),
+  requirePermission(PERMISSIONS.FINANCE_MANAGE),
+  validateObjectIdParam('id'),
+  validate(adjustmentSchema),
+  ledgerController.postAdjustment
+);
+router.get(
+  '/financial-reports/:type',
+  authenticate,
+  authorize(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.ACCOUNTANT),
+  requirePermission(PERMISSIONS.FINANCE_VIEW),
+  financialReportController.getReport
+);
+router.get(
+  '/inventory-reports/:type',
+  authenticate,
+  authorize(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.ACCOUNTANT),
+  requirePermission(PERMISSIONS.INVENTORY_VIEW),
+  inventoryReportController.getReport
+);
+router.get(
+  '/engineer/stock',
+  authenticate,
+  authorize(ROLES.ENGINEER),
+  stockController.getEngineerStock
+);
+router.get(
+  '/repair-reports/:type',
+  authenticate,
+  authorize(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.ACCOUNTANT),
+  requirePermission(PERMISSIONS.REPAIR_VIEW),
+  repairReportController.getReport
+);
 router.use('/service-categories', serviceCategoryRoutes);
 router.use('/reminders', reminderRoutes);
 router.use('/notifications', notificationRoutes);

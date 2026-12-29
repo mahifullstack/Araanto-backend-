@@ -2,6 +2,7 @@ const { ERROR_CODES } = require('../config/constants');
 const AppError = require('../utils/AppError');
 const { Asset } = require('../models/Asset');
 const { AssetActivity } = require('../models/AssetActivity');
+const { Repair } = require('../models/Repair');
 const { getAssetTicketHistory } = require('./history/assetTicket.provider');
 
 async function getAssetHistory({ assetId, audience = 'ADMIN', section, page = 1, limit = 20 }) {
@@ -11,7 +12,25 @@ async function getAssetHistory({ assetId, audience = 'ADMIN', section, page = 1,
   }
 
   if (section === 'repairs') {
-    return { assetNo: asset.assetNo, repairs: { available: false, items: [] } };
+    const skip = (page - 1) * limit;
+    const [items, total] = await Promise.all([
+      Repair.find({ assetId }).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+      Repair.countDocuments({ assetId }),
+    ]);
+    return {
+      assetNo: asset.assetNo,
+      repairs: {
+        available: true,
+        items: items.map((r) => ({
+          id: r._id.toString(),
+          repairNo: r.repairNo,
+          itemName: r.itemName,
+          status: r.status,
+          repairDate: r.repairDate,
+        })),
+        meta: { total, page, limit, totalPages: Math.ceil(total / limit) || 1 },
+      },
+    };
   }
   if (section === 'challans') {
     return { assetNo: asset.assetNo, challans: { available: false, items: [] } };
@@ -43,7 +62,21 @@ async function getAssetHistory({ assetId, audience = 'ADMIN', section, page = 1,
   }
 
   if (!section) {
-    result.repairs = { available: false, items: [] };
+    const [rItems, rTotal] = await Promise.all([
+      Repair.find({ assetId }).sort({ createdAt: -1 }).limit(limit).lean(),
+      Repair.countDocuments({ assetId }),
+    ]);
+    result.repairs = {
+      available: true,
+      items: rItems.map((r) => ({
+        id: r._id.toString(),
+        repairNo: r.repairNo,
+        itemName: r.itemName,
+        status: r.status,
+        repairDate: r.repairDate,
+      })),
+      meta: { total: rTotal, page: 1, limit, totalPages: Math.ceil(rTotal / limit) || 1 },
+    };
     result.challans = { available: false, items: [] };
   }
 

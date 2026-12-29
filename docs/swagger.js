@@ -78,6 +78,14 @@ const swaggerSpec = {
     { name: 'Ticket Closure & Reopen', description: 'Module 4.18: Customer/Admin closure, closure-control flag, reopen, and closure history' },
     { name: 'Feedback & Google Review', description: 'Module 4.18: Customer feedback, reports, Google Review URL setting, and engineer share tracking' },
     { name: 'Assets Management', description: 'Module 4.28: Asset categories, asset register, status, private files, history, and ticket linking' },
+    { name: 'Challan Management', description: 'Module 4.7: Office challans, FY numbering, PDF, signed copies, release, and customer view' },
+    { name: 'Dispatch Management', description: 'Module 4.8: Product dispatches, quantity ledger, delivery proof, and customer history' },
+    { name: 'Repair Management', description: 'Module 4.19: Repairs, masters, movements, custody, materials, challans, photos, and reports' },
+    { name: 'Reconciliation & Engineer Challans', description: 'Module 4.20: Office-to-engineer material holder, engineer challans, approval, and reconciliation' },
+    { name: 'Inventory & Stock', description: 'Module 4.21: Items, godowns, suppliers, transactional stock ledger, transfers, alerts, and reports' },
+    { name: 'Document Management', description: 'Module 4.9: Customer bills & documents, private storage, signed URLs, replace, archive/restore' },
+    { name: 'Accounting & Finance', description: 'Module 4.22: Invoices, credit notes, payments, customer ledger, challan charges, and financial reports' },
+    { name: 'Billing Sync', description: 'Module 4.23: External billing software adapter, CSV/XLSX import preview & confirm, export, conflicts, outbox' },
   ],
   components: {
     securitySchemes: {
@@ -2721,6 +2729,703 @@ const swaggerSpec = {
         ],
         responses: { 200: { description: 'Signed URL generated' } },
       },
+    },
+    // ===================== MODULE 4.7: CHALLAN MANAGEMENT =====================
+    '/api/v1/challans': {
+      post: {
+        tags: ['Challan Management'],
+        summary: 'Create challan DRAFT (supports Idempotency-Key header)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'header', name: 'Idempotency-Key', required: false, schema: { type: 'string' } }],
+        responses: { 201: { description: 'Challan draft created' } },
+      },
+      get: {
+        tags: ['Challan Management'],
+        summary: 'List & search challans (challan.view)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { in: 'query', name: 'customerId', schema: { type: 'string' } },
+          { in: 'query', name: 'status', schema: { type: 'string', enum: ['DRAFT', 'ISSUED', 'CANCELLED'] } },
+          { in: 'query', name: 'transactionType', schema: { type: 'string', enum: ['SALE_DELIVERY', 'INSTALLATION', 'SERVICE', 'RETURNABLE', 'OTHER'] } },
+          { in: 'query', name: 'search', schema: { type: 'string' } },
+          { in: 'query', name: 'from', schema: { type: 'string', example: '2026-04-01' } },
+          { in: 'query', name: 'to', schema: { type: 'string', example: '2027-03-31' } },
+          { in: 'query', name: 'sort', schema: { type: 'string', enum: ['challanDate', '-challanDate'], default: '-challanDate' } },
+          { in: 'query', name: 'page', schema: { type: 'integer', default: 1 } },
+          { in: 'query', name: 'limit', schema: { type: 'integer', default: 20 } },
+        ],
+        responses: { 200: { description: 'Challans fetched' } },
+      },
+    },
+    '/api/v1/challans/{id}': {
+      get: {
+        tags: ['Challan Management'],
+        summary: 'Get challan detail (challan.view)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Challan fetched' } },
+      },
+      patch: {
+        tags: ['Challan Management'],
+        summary: 'Update challan (DRAFT only)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Draft updated' }, 409: { description: 'CHALLAN_LOCKED' } },
+      },
+    },
+    '/api/v1/challans/{id}/issue': {
+      post: {
+        tags: ['Challan Management'],
+        summary: 'Issue DRAFT challan (assigns atomic FY challan number)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Challan issued' }, 409: { description: 'CHALLAN_LOCKED' } },
+      },
+    },
+    '/api/v1/challans/{id}/cancel': {
+      post: {
+        tags: ['Challan Management'],
+        summary: 'Cancel DRAFT or ISSUED challan (reason required)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { type: 'object', required: ['reason'], properties: { reason: { type: 'string' } } },
+            },
+          },
+        },
+        responses: { 200: { description: 'Challan cancelled' } },
+      },
+    },
+    '/api/v1/challans/{id}/replacement': {
+      post: {
+        tags: ['Challan Management'],
+        summary: 'Create replacement DRAFT copy from a CANCELLED challan',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 201: { description: 'Replacement draft created' } },
+      },
+    },
+    '/api/v1/challans/{id}/release': {
+      patch: {
+        tags: ['Challan Management'],
+        summary: 'Release or unrelease ISSUED challan to customer',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { type: 'object', required: ['releasedToCustomer'], properties: { releasedToCustomer: { type: 'boolean' } } },
+            },
+          },
+        },
+        responses: { 200: { description: 'Release updated' } },
+      },
+    },
+    '/api/v1/challans/{id}/pdf': {
+      get: {
+        tags: ['Challan Management'],
+        summary: 'Download A4 Delivery Challan PDF (Admin)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'PDF stream' } },
+      },
+    },
+    '/api/v1/challans/{id}/files': {
+      post: {
+        tags: ['Challan Management'],
+        summary: 'Upload signed copy or supporting file (PDF, JPEG, PNG, WEBP)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'multipart/form-data': {
+              schema: {
+                type: 'object',
+                required: ['file'],
+                properties: {
+                  file: { type: 'string', format: 'binary' },
+                  type: { type: 'string', enum: ['SIGNED_COPY', 'SUPPORTING'] },
+                },
+              },
+            },
+          },
+        },
+        responses: { 201: { description: 'File uploaded' } },
+      },
+    },
+    '/api/v1/challans/{id}/files/{fileId}/url': {
+      get: {
+        tags: ['Challan Management'],
+        summary: 'Get short-lived signed URL for challan file',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { in: 'path', name: 'id', required: true, schema: { type: 'string' } },
+          { in: 'path', name: 'fileId', required: true, schema: { type: 'string' } },
+        ],
+        responses: { 200: { description: 'Signed URL generated' } },
+      },
+    },
+    '/api/v1/challans/files/{id}/{fileId}': {
+      get: {
+        tags: ['Challan Management'],
+        summary: 'Stream private challan file via HMAC-signed URL',
+        parameters: [
+          { in: 'path', name: 'id', required: true, schema: { type: 'string' } },
+          { in: 'path', name: 'fileId', required: true, schema: { type: 'string' } },
+          { in: 'query', name: 'exp', required: true, schema: { type: 'integer' } },
+          { in: 'query', name: 'sig', required: true, schema: { type: 'string' } },
+        ],
+        responses: { 200: { description: 'Private file stream' } },
+      },
+    },
+    '/api/v1/me/challans': {
+      get: {
+        tags: ['Challan Management'],
+        summary: 'Customer lists own released ISSUED challans',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Challans fetched' } },
+      },
+    },
+    '/api/v1/me/challans/{id}': {
+      get: {
+        tags: ['Challan Management'],
+        summary: 'Customer views own released ISSUED challan',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Challan fetched' } },
+      },
+    },
+    '/api/v1/me/challans/{id}/pdf': {
+      get: {
+        tags: ['Challan Management'],
+        summary: 'Customer downloads PDF of own released ISSUED challan',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'PDF stream' } },
+      },
+    },
+    // ===================== MODULE 4.8: DISPATCH MANAGEMENT =====================
+    '/api/v1/challans/{id}/dispatch-summary': {
+      get: {
+        tags: ['Dispatch Management'],
+        summary: 'Get ordered, dispatched, and pending quantities per challan item',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Dispatch summary fetched' } },
+      },
+    },
+    '/api/v1/dispatches': {
+      post: {
+        tags: ['Dispatch Management'],
+        summary: 'Plan dispatch against an ISSUED challan (PLANNED)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'header', name: 'Idempotency-Key', required: false, schema: { type: 'string' } }],
+        responses: { 201: { description: 'Dispatch planned' } },
+      },
+      get: {
+        tags: ['Dispatch Management'],
+        summary: 'List & search dispatches (dispatch.view)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { in: 'query', name: 'customerId', schema: { type: 'string' } },
+          { in: 'query', name: 'challanId', schema: { type: 'string' } },
+          { in: 'query', name: 'status', schema: { type: 'string', enum: ['PLANNED', 'DISPATCHED', 'DELIVERED', 'RETURNED', 'CANCELLED'] } },
+          { in: 'query', name: 'mode', schema: { type: 'string', enum: ['COURIER', 'TRANSPORT', 'OWN_VEHICLE', 'HAND_DELIVERY', 'ENGINEER'] } },
+          { in: 'query', name: 'search', schema: { type: 'string' } },
+          { in: 'query', name: 'page', schema: { type: 'integer', default: 1 } },
+          { in: 'query', name: 'limit', schema: { type: 'integer', default: 20 } },
+        ],
+        responses: { 200: { description: 'Dispatches fetched' } },
+      },
+    },
+    '/api/v1/dispatches/{id}': {
+      get: {
+        tags: ['Dispatch Management'],
+        summary: 'Get dispatch details',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Dispatch fetched' } },
+      },
+      patch: {
+        tags: ['Dispatch Management'],
+        summary: 'Update dispatch (PLANNED only)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: { 200: { description: 'Dispatch updated' } },
+      },
+    },
+    '/api/v1/dispatches/{id}/dispatch': {
+      post: {
+        tags: ['Dispatch Management'],
+        summary: 'Execute dispatch and reserve quantity in challan ledger',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: {
+          200: { description: 'Dispatch executed' },
+          409: { description: 'QUANTITY_EXCEEDS_PENDING or DISPATCH_LOCKED' },
+        },
+      },
+    },
+    '/api/v1/dispatches/{id}/deliver': {
+      post: {
+        tags: ['Dispatch Management'],
+        summary: 'Mark dispatch as DELIVERED',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['receivedByName'],
+                properties: {
+                  receivedByName: { type: 'string' },
+                  receivedByMobile: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Marked delivered' } },
+      },
+    },
+    '/api/v1/dispatches/{id}/return': {
+      post: {
+        tags: ['Dispatch Management'],
+        summary: 'Mark dispatch as RETURNED (releases quantity back to pending)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['reason'],
+                properties: { reason: { type: 'string' } },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Marked returned' } },
+      },
+    },
+    '/api/v1/dispatches/{id}/cancel': {
+      post: {
+        tags: ['Dispatch Management'],
+        summary: 'Cancel PLANNED dispatch',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['reason'],
+                properties: { reason: { type: 'string' } },
+              },
+            },
+          },
+        },
+        responses: { 200: { description: 'Dispatch cancelled' } },
+      },
+    },
+    '/api/v1/dispatches/{id}/files': {
+      post: {
+        tags: ['Dispatch Management'],
+        summary: 'Upload delivery proof (JPEG, PNG, WEBP, PDF)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'multipart/form-data': {
+              schema: {
+                type: 'object',
+                required: ['file'],
+                properties: { file: { type: 'string', format: 'binary' } },
+              },
+            },
+          },
+        },
+        responses: { 201: { description: 'Delivery proof uploaded' } },
+      },
+    },
+    '/api/v1/dispatches/{id}/files/{fileId}/url': {
+      get: {
+        tags: ['Dispatch Management'],
+        summary: 'Get short-lived signed URL for delivery proof',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { in: 'path', name: 'id', required: true, schema: { type: 'string' } },
+          { in: 'path', name: 'fileId', required: true, schema: { type: 'string' } },
+        ],
+        responses: { 200: { description: 'Signed URL generated' } },
+      },
+    },
+    '/api/v1/dispatches/files/{id}/{fileId}': {
+      get: {
+        tags: ['Dispatch Management'],
+        summary: 'Stream private delivery proof via HMAC-signed URL',
+        parameters: [
+          { in: 'path', name: 'id', required: true, schema: { type: 'string' } },
+          { in: 'path', name: 'fileId', required: true, schema: { type: 'string' } },
+          { in: 'query', name: 'exp', required: true, schema: { type: 'integer' } },
+          { in: 'query', name: 'sig', required: true, schema: { type: 'string' } },
+        ],
+        responses: { 200: { description: 'Private file stream' } },
+      },
+    },
+    // ===================== MODULE 4.19: REPAIR MANAGEMENT =====================
+    '/api/v1/repair-categories': {
+      get: { tags: ['Repair Management'], summary: 'List repair categories', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+      post: { tags: ['Repair Management'], summary: 'Create repair category', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Created' } } },
+    },
+    '/api/v1/repair-categories/{id}': {
+      patch: { tags: ['Repair Management'], summary: 'Update repair category', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/repair-locations': {
+      get: { tags: ['Repair Management'], summary: 'List repair locations', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+      post: { tags: ['Repair Management'], summary: 'Create repair location', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Created' } } },
+    },
+    '/api/v1/repair-locations/{id}': {
+      patch: { tags: ['Repair Management'], summary: 'Update repair location', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/repairs': {
+      post: { tags: ['Repair Management'], summary: 'Create repair (supports Idempotency-Key)', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Created' } } },
+      get: { tags: ['Repair Management'], summary: 'List repairs (Admin/Accountant)', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/repairs/{id}': {
+      get: { tags: ['Repair Management'], summary: 'Get repair detail', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+      patch: { tags: ['Repair Management'], summary: 'Update repair', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/repairs/{id}/assignment': {
+      put: { tags: ['Repair Management'], summary: 'Assign responsible staff & lead', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Assigned' } } },
+    },
+    '/api/v1/repairs/{id}/status': {
+      post: { tags: ['Repair Management'], summary: 'Change repair status (Admin)', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/repairs/{id}/movements': {
+      post: { tags: ['Repair Management'], summary: 'Record location/custody movement', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 201: { description: 'Recorded' } } },
+    },
+    '/api/v1/repairs/{id}/challans': {
+      post: { tags: ['Repair Management'], summary: 'Create RETURNABLE draft challan from repair', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 201: { description: 'Draft challan created' } } },
+    },
+    '/api/v1/repairs/{id}/photos': {
+      post: { tags: ['Repair Management'], summary: 'Upload BEFORE/AFTER photo (EXIF stripped)', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 201: { description: 'Uploaded' } } },
+    },
+    '/api/v1/repairs/{id}/photos/{photoId}/url': {
+      get: { tags: ['Repair Management'], summary: 'Get signed URL for repair photo', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }, { in: 'path', name: 'photoId', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'URL generated' } } },
+    },
+    '/api/v1/repairs/photos/{id}/{photoId}': {
+      get: { tags: ['Repair Management'], summary: 'Stream private repair photo via HMAC-signed URL', parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }, { in: 'path', name: 'photoId', required: true, schema: { type: 'string' } }, { in: 'query', name: 'exp', required: true, schema: { type: 'integer' } }, { in: 'query', name: 'sig', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Image stream' } } },
+    },
+    '/api/v1/repair-reports/{type}': {
+      get: { tags: ['Repair Management'], summary: 'Get repair report (pending, by-category, by-location, by-responsible, turnaround, materials)', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'type', required: true, schema: { type: 'string', enum: ['pending', 'by-category', 'by-location', 'by-responsible', 'turnaround', 'materials'] } }], responses: { 200: { description: 'Report fetched' } } },
+    },
+    '/api/v1/staff/repairs': {
+      get: { tags: ['Repair Management'], summary: 'List assigned repairs for staff', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/staff/repairs/{id}': {
+      get: { tags: ['Repair Management'], summary: 'Get assigned repair detail', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/staff/repairs/{id}/status': {
+      post: { tags: ['Repair Management'], summary: 'Update status of assigned repair', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/staff/repairs/{id}/progress': {
+      post: { tags: ['Repair Management'], summary: 'Add progress note to assigned repair', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 201: { description: 'Added' } } },
+    },
+    '/api/v1/staff/repairs/{id}/materials': {
+      post: { tags: ['Repair Management'], summary: 'Record USED/RETURNED material', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 201: { description: 'Recorded' } } },
+    },
+    '/api/v1/staff/repairs/{id}/materials/{materialId}/void': {
+      patch: { tags: ['Repair Management'], summary: 'Void material entry with reason', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }, { in: 'path', name: 'materialId', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Voided' } } },
+    },
+    '/api/v1/staff/repairs/{id}/movements': {
+      post: { tags: ['Repair Management'], summary: 'Record movement for assigned repair', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 201: { description: 'Recorded' } } },
+    },
+    '/api/v1/me/repairs': {
+      get: { tags: ['Repair Management'], summary: 'Customer lists own repairs (limited fields)', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/me/repairs/{id}': {
+      get: { tags: ['Repair Management'], summary: 'Customer views own repair (limited fields)', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    // ===================== MODULE 4.20: RECONCILIATION =====================
+    '/api/v1/engineer/office-challans': {
+      get: { tags: ['Reconciliation & Engineer Challans'], summary: 'List office challans visible to engineer', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/engineer/office-challans/{id}': {
+      get: { tags: ['Reconciliation & Engineer Challans'], summary: 'Get office challan with current reconciliation balance', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/engineer/challans': {
+      post: { tags: ['Reconciliation & Engineer Challans'], summary: 'Create engineer challan DRAFT', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Created' } } },
+      get: { tags: ['Reconciliation & Engineer Challans'], summary: 'List own engineer challans', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/engineer/challans/{id}': {
+      get: { tags: ['Reconciliation & Engineer Challans'], summary: 'Get own engineer challan detail', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+      patch: { tags: ['Reconciliation & Engineer Challans'], summary: 'Update DRAFT or REJECTED engineer challan', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/engineer/challans/{id}/submit': {
+      post: { tags: ['Reconciliation & Engineer Challans'], summary: 'Submit engineer challan & update office ledger atomically', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Submitted' } } },
+    },
+    '/api/v1/engineer/material-balance': {
+      get: { tags: ['Reconciliation & Engineer Challans'], summary: 'Get engineer own material balance', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/challans/{id}/material-holder': {
+      put: { tags: ['Reconciliation & Engineer Challans'], summary: 'Assign engineer material holder on office challan', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Assigned' } } },
+    },
+    '/api/v1/challans/{id}/reconciliation': {
+      get: { tags: ['Reconciliation & Engineer Challans'], summary: 'Get office challan reconciliation view', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/challans/{id}/reconciliation/close': {
+      post: { tags: ['Reconciliation & Engineer Challans'], summary: 'Close office challan reconciliation with balance', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Closed' } } },
+    },
+    '/api/v1/challans/{id}/amount': {
+      put: { tags: ['Reconciliation & Engineer Challans'], summary: 'Set internal office challan amount (paise)', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/engineer-challans': {
+      get: { tags: ['Reconciliation & Engineer Challans'], summary: 'Office lists engineer challans', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/engineer-challans/{id}': {
+      get: { tags: ['Reconciliation & Engineer Challans'], summary: 'Office gets engineer challan detail', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/engineer-challans/{id}/approve': {
+      post: { tags: ['Reconciliation & Engineer Challans'], summary: 'Approve engineer challan & decide additional items', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Approved' } } },
+    },
+    '/api/v1/engineer-challans/{id}/reject': {
+      post: { tags: ['Reconciliation & Engineer Challans'], summary: 'Reject engineer challan & remove ledger entry', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Rejected' } } },
+    },
+    '/api/v1/reconciliations': {
+      get: { tags: ['Reconciliation & Engineer Challans'], summary: 'List office challan reconciliations', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/reconciliations/engineer-balances': {
+      get: { tags: ['Reconciliation & Engineer Challans'], summary: 'Get balance summary per engineer', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    // ===================== MODULE 4.21: INVENTORY & STOCK =====================
+    '/api/v1/inventory-categories': {
+      get: { tags: ['Inventory & Stock'], summary: 'List inventory categories', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+      post: { tags: ['Inventory & Stock'], summary: 'Create inventory category', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Created' } } },
+    },
+    '/api/v1/inventory-categories/{id}': {
+      patch: { tags: ['Inventory & Stock'], summary: 'Update inventory category', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/godowns': {
+      get: { tags: ['Inventory & Stock'], summary: 'List godowns', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+      post: { tags: ['Inventory & Stock'], summary: 'Create godown', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Created' } } },
+    },
+    '/api/v1/godowns/{id}': {
+      patch: { tags: ['Inventory & Stock'], summary: 'Update godown', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/suppliers': {
+      get: { tags: ['Inventory & Stock'], summary: 'List suppliers', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+      post: { tags: ['Inventory & Stock'], summary: 'Create supplier', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Created' } } },
+    },
+    '/api/v1/suppliers/{id}': {
+      patch: { tags: ['Inventory & Stock'], summary: 'Update supplier', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/items': {
+      get: { tags: ['Inventory & Stock'], summary: 'List inventory items', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+      post: { tags: ['Inventory & Stock'], summary: 'Create inventory item', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Created' } } },
+    },
+    '/api/v1/items/{id}': {
+      patch: { tags: ['Inventory & Stock'], summary: 'Update inventory item', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/stock/opening': {
+      post: { tags: ['Inventory & Stock'], summary: 'Post opening stock (once per item & godown)', security: [{ bearerAuth: [] }], parameters: [{ in: 'header', name: 'Idempotency-Key', required: true, schema: { type: 'string' } }], responses: { 201: { description: 'Posted' } } },
+    },
+    '/api/v1/stock/inward': {
+      post: { tags: ['Inventory & Stock'], summary: 'Post inward stock', security: [{ bearerAuth: [] }], parameters: [{ in: 'header', name: 'Idempotency-Key', required: true, schema: { type: 'string' } }], responses: { 201: { description: 'Posted' } } },
+    },
+    '/api/v1/stock/outward': {
+      post: { tags: ['Inventory & Stock'], summary: 'Post outward stock', security: [{ bearerAuth: [] }], parameters: [{ in: 'header', name: 'Idempotency-Key', required: true, schema: { type: 'string' } }], responses: { 201: { description: 'Posted' }, 409: { description: 'INSUFFICIENT_STOCK' } } },
+    },
+    '/api/v1/stock/transfers': {
+      post: { tags: ['Inventory & Stock'], summary: 'Transfer stock between godowns', security: [{ bearerAuth: [] }], parameters: [{ in: 'header', name: 'Idempotency-Key', required: true, schema: { type: 'string' } }], responses: { 201: { description: 'Transferred' } } },
+    },
+    '/api/v1/stock/adjustments': {
+      post: { tags: ['Inventory & Stock'], summary: 'Adjust stock with reason (inventory.adjust)', security: [{ bearerAuth: [] }], parameters: [{ in: 'header', name: 'Idempotency-Key', required: true, schema: { type: 'string' } }], responses: { 201: { description: 'Adjusted' } } },
+    },
+    '/api/v1/stock/movements/{id}/reverse': {
+      post: { tags: ['Inventory & Stock'], summary: 'Reverse a stock movement (inventory.adjust)', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 201: { description: 'Reversed' } } },
+    },
+    '/api/v1/stock/balances': {
+      get: { tags: ['Inventory & Stock'], summary: 'List stock balances', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/stock/movements': {
+      get: { tags: ['Inventory & Stock'], summary: 'List stock movements', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/stock/alerts': {
+      get: { tags: ['Inventory & Stock'], summary: 'Get low/zero/negative stock and pending engineer return alerts', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/inventory-reports/{type}': {
+      get: { tags: ['Inventory & Stock'], summary: 'Get inventory report', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'type', required: true, schema: { type: 'string', enum: ['current-stock', 'stock-value', 'inward', 'outward', 'engineer-balance', 'history'] } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/engineer/stock': {
+      get: { tags: ['Inventory & Stock'], summary: 'Engineer views own stock balance (no rates)', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    // ===================== MODULE 4.9: DOCUMENT MANAGEMENT =====================
+    '/api/v1/documents': {
+      post: {
+        tags: ['Document Management'],
+        summary: 'Upload one or more customer documents/bills (multipart files[])',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'multipart/form-data': {
+              schema: {
+                type: 'object',
+                required: ['files', 'customerId', 'category', 'title'],
+                properties: {
+                  files: { type: 'array', items: { type: 'string', format: 'binary' } },
+                  customerId: { type: 'string' },
+                  category: { type: 'string', enum: ['BILL', 'CHALLAN', 'PRODUCT', 'SERVICE', 'OTHER'] },
+                  title: { type: 'string' },
+                  visibleToCustomer: { type: 'boolean', default: false },
+                },
+              },
+            },
+          },
+        },
+        responses: { 201: { description: 'Uploaded' } },
+      },
+      get: { tags: ['Document Management'], summary: 'List & search documents (staff)', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/documents/{id}': {
+      get: { tags: ['Document Management'], summary: 'Get document detail (staff)', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+      patch: { tags: ['Document Management'], summary: 'Update document metadata', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/documents/{id}/visibility': {
+      patch: { tags: ['Document Management'], summary: 'Toggle visibleToCustomer', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/documents/{id}/replace': {
+      post: { tags: ['Document Management'], summary: 'Replace document file (keeps previous version)', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Replaced' } } },
+    },
+    '/api/v1/documents/{id}/archive': {
+      post: { tags: ['Document Management'], summary: 'Archive document (revokes customer access)', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Archived' } } },
+    },
+    '/api/v1/documents/{id}/restore': {
+      post: { tags: ['Document Management'], summary: 'Restore archived document', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Restored' } } },
+    },
+    '/api/v1/documents/{id}/url': {
+      get: { tags: ['Document Management'], summary: 'Get short-lived signed URL for document (staff)', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }, { in: 'query', name: 'version', schema: { type: 'string', default: 'current' } }], responses: { 200: { description: 'URL generated' } } },
+    },
+    '/api/v1/documents/stream/{id}': {
+      get: { tags: ['Document Management'], summary: 'Stream private document via HMAC-signed URL (re-checks visibility)', parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }, { in: 'query', name: 'version', schema: { type: 'string' } }, { in: 'query', name: 'aud', schema: { type: 'string' } }, { in: 'query', name: 'exp', required: true, schema: { type: 'integer' } }, { in: 'query', name: 'sig', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'File stream' } } },
+    },
+    '/api/v1/me/documents': {
+      get: { tags: ['Document Management'], summary: 'Customer lists own visible ACTIVE documents', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/me/documents/{id}': {
+      get: { tags: ['Document Management'], summary: 'Customer views own visible ACTIVE document', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/me/documents/{id}/url': {
+      get: { tags: ['Document Management'], summary: 'Customer gets signed URL for own visible ACTIVE document', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'URL generated' } } },
+    },
+    // ===================== MODULE 4.22: ACCOUNTING & FINANCE =====================
+    '/api/v1/invoices': {
+      post: { tags: ['Accounting & Finance'], summary: 'Create invoice DRAFT (PAKKA/KACHA)', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Created' } } },
+      get: { tags: ['Accounting & Finance'], summary: 'List invoices', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/invoices/{id}': {
+      get: { tags: ['Accounting & Finance'], summary: 'Get invoice detail', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+      patch: { tags: ['Accounting & Finance'], summary: 'Update DRAFT invoice', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/invoices/{id}/issue': {
+      post: { tags: ['Accounting & Finance'], summary: 'Issue invoice atomically (posts ledger debit, supersedes challan debits)', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Issued' } } },
+    },
+    '/api/v1/invoices/{id}/cancel': {
+      post: { tags: ['Accounting & Finance'], summary: 'Cancel invoice (finance.cancel)', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Cancelled' } } },
+    },
+    '/api/v1/invoices/{id}/release': {
+      patch: { tags: ['Accounting & Finance'], summary: 'Release invoice to customer', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/invoices/{id}/credit-notes': {
+      post: { tags: ['Accounting & Finance'], summary: 'Issue credit note against invoice', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 201: { description: 'Created' } } },
+    },
+    '/api/v1/credit-notes': {
+      get: { tags: ['Accounting & Finance'], summary: 'List credit notes', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/payments': {
+      post: { tags: ['Accounting & Finance'], summary: 'Record payment & allocate to invoices', security: [{ bearerAuth: [] }], parameters: [{ in: 'header', name: 'Idempotency-Key', required: true, schema: { type: 'string' } }], responses: { 201: { description: 'Recorded' } } },
+      get: { tags: ['Accounting & Finance'], summary: 'List payments', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/payments/{id}': {
+      get: { tags: ['Accounting & Finance'], summary: 'Get payment detail', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/payments/{id}/allocate': {
+      post: { tags: ['Accounting & Finance'], summary: 'Allocate unallocated payment advance', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Allocated' } } },
+    },
+    '/api/v1/payments/{id}/reverse': {
+      post: { tags: ['Accounting & Finance'], summary: 'Reverse recorded payment (finance.cancel)', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Reversed' } } },
+    },
+    '/api/v1/customers/{id}/ledger': {
+      get: { tags: ['Accounting & Finance'], summary: 'Get customer ledger statement with running balance', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/customers/{id}/ledger/opening': {
+      post: { tags: ['Accounting & Finance'], summary: 'Set one-time customer opening balance', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 201: { description: 'Set' } } },
+    },
+    '/api/v1/customers/{id}/ledger/adjustments': {
+      post: { tags: ['Accounting & Finance'], summary: 'Post debit/credit ledger adjustment', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }, { in: 'header', name: 'Idempotency-Key', required: true, schema: { type: 'string' } }], responses: { 201: { description: 'Posted' } } },
+    },
+    '/api/v1/challans/{id}/charge': {
+      put: { tags: ['Accounting & Finance'], summary: 'Mark ISSUED challan chargeable and post/update ledger charge', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/financial-reports/{type}': {
+      get: { tags: ['Accounting & Finance'], summary: 'Get financial report (revenue, receivables, collections, kacha-pakka, ledger-summary)', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'type', required: true, schema: { type: 'string', enum: ['revenue', 'receivables', 'collections', 'kacha-pakka', 'ledger-summary'] } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/me/invoices': {
+      get: { tags: ['Accounting & Finance'], summary: 'Customer lists own released ISSUED invoices', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/me/invoices/{id}': {
+      get: { tags: ['Accounting & Finance'], summary: 'Customer views own released ISSUED invoice', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/me/balance': {
+      get: { tags: ['Accounting & Finance'], summary: 'Customer views own ledger balance', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    // ===================== MODULE 4.23: BILLING SYNC =====================
+    '/api/v1/billing-sync/status': {
+      get: { tags: ['Billing Sync'], summary: 'Get adapter, direction, last success, outbox & unmatched counts', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/billing-sync/test': {
+      post: { tags: ['Billing Sync'], summary: 'Test configured billing adapter connection', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Tested' } } },
+    },
+    '/api/v1/billing-sync/templates/{entity}': {
+      get: { tags: ['Billing Sync'], summary: 'Download CSV/XLSX import template', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'entity', required: true, schema: { type: 'string', enum: ['INVOICE', 'PAYMENT'] } }, { in: 'query', name: 'format', schema: { type: 'string', enum: ['csv', 'xlsx'], default: 'csv' } }], responses: { 200: { description: 'Template file' } } },
+    },
+    '/api/v1/billing-sync/import': {
+      post: { tags: ['Billing Sync'], summary: 'Upload CSV/XLSX file and generate import PREVIEW', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Preview created' } } },
+    },
+    '/api/v1/billing-sync/import/{runId}/confirm': {
+      post: { tags: ['Billing Sync'], summary: 'Confirm a previewed import run once', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'runId', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Confirmed' } } },
+    },
+    '/api/v1/billing-sync/export': {
+      get: { tags: ['Billing Sync'], summary: 'Export invoices or payments as CSV/XLSX', security: [{ bearerAuth: [] }], parameters: [{ in: 'query', name: 'entity', schema: { type: 'string', enum: ['INVOICE', 'PAYMENT'] } }, { in: 'query', name: 'format', schema: { type: 'string', enum: ['csv', 'xlsx'], default: 'csv' } }], responses: { 200: { description: 'Export file' } } },
+    },
+    '/api/v1/billing-sync/runs': {
+      get: { tags: ['Billing Sync'], summary: 'List sync runs', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/billing-sync/runs/{id}/records': {
+      get: { tags: ['Billing Sync'], summary: 'List records of a sync run', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/billing-sync/unmatched': {
+      get: { tags: ['Billing Sync'], summary: 'List unmatched customer records', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/billing-sync/unmatched/{recordId}/map': {
+      post: { tags: ['Billing Sync'], summary: 'Map unmatched external customer to local customer', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'recordId', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Mapped' } } },
+    },
+    '/api/v1/billing-sync/conflicts/{recordId}/resolve': {
+      post: { tags: ['Billing Sync'], summary: 'Resolve sync conflict record', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'recordId', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Resolved' } } },
+    },
+    '/api/v1/billing-sync/outbox/{id}/retry': {
+      post: { tags: ['Billing Sync'], summary: 'Retry outbox push item', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Retried' } } },
     },
   },
 };

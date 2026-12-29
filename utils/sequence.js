@@ -69,6 +69,27 @@ async function generateAssetNo() {
   return `AST-${String(seq).padStart(6, '0')}`;
 }
 
+async function generateRepairNo() {
+  const seq = await getNextSequence('repair');
+  const { env } = require('../config/env');
+  return `${env.REPAIR_PREFIX || 'REP'}-${String(seq).padStart(6, '0')}`;
+}
+
+async function generateItemCode() {
+  const seq = await getNextSequence('inventoryItem');
+  return `ITM-${String(seq).padStart(6, '0')}`;
+}
+
+async function generateMovementNo() {
+  const seq = await getNextSequence('stockMovement');
+  return `MOV-${String(seq).padStart(6, '0')}`;
+}
+
+async function generateDocumentNo() {
+  const seq = await getNextSequence('document');
+  return `DOC-${String(seq).padStart(6, '0')}`;
+}
+
 module.exports = {
   getNextSequence,
   generateCustomerId,
@@ -76,4 +97,8 @@ module.exports = {
   generateSaleNo,
   generateComplaintNo,
   generateAssetNo,
+  generateRepairNo,
+  generateItemCode,
+  generateMovementNo,
+  generateDocumentNo,
 };

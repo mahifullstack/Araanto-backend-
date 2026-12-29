@@ -1,10 +1,6 @@
 const providers = new Map();
 
-const RESERVED_SECTIONS = Object.freeze([
-  'challans',
-  'documents',
-  'payments',
-]);
+const RESERVED_SECTIONS = Object.freeze([]);
 
 function registerHistoryProvider({ section, roles, fetch }) {
   providers.set(section, { section, roles, fetch });
