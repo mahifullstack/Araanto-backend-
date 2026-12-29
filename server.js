@@ -88,6 +88,7 @@ const SWAGGER_HTML = `<!DOCTYPE html>
         presets: [SwaggerUIBundle.presets.apis, SwaggerUIStandalonePreset],
         layout: 'StandaloneLayout',
         persistAuthorization: true,
+        validatorUrl: null,
       });
     };
   </script>

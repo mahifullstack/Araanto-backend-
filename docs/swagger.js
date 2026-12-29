@@ -46,12 +46,12 @@ const swaggerSpec = {
   },
   servers: [
     {
-      url: 'http://localhost:5000',
-      description: 'Local Development Server',
+      url: '/',
+      description: 'Current Origin (Live / Local)',
     },
     {
-      url: '/',
-      description: 'Current Origin',
+      url: 'http://localhost:5000',
+      description: 'Local Development Server',
     },
   ],
   tags: [
