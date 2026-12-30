@@ -1319,7 +1319,45 @@ const swaggerSpec = {
         tags: ['Customers Management'],
         summary: 'Create a customer (SALES or customer.manage)',
         security: [{ bearerAuth: [] }],
-        responses: { 201: { description: 'Customer created' }, 409: errorResponse('Duplicate mobile/email', 'DUPLICATE_RESOURCE', 'Mobile number is already registered') },
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['name', 'mobile'],
+                additionalProperties: false,
+                properties: {
+                  name: { type: 'string', example: 'Rajesh Patel' },
+                  mobile: { type: 'string', example: '9876543211' },
+                  companyName: { type: 'string', example: 'Patel Enterprises' },
+                  contactPerson: { type: 'string', example: 'Rajesh Patel' },
+                  alternateMobile: { type: 'string', example: '9876543212' },
+                  email: { type: 'string', format: 'email', example: 'rajesh@example.com' },
+                  address: {
+                    type: 'object',
+                    additionalProperties: false,
+                    properties: {
+                      line1: { type: 'string', example: 'Shop 12, CG Road' },
+                      line2: { type: 'string', example: 'Near Navrangpura' },
+                      area: { type: 'string', example: 'Navrangpura' },
+                      city: { type: 'string', example: 'Ahmedabad' },
+                      state: { type: 'string', example: 'Gujarat' },
+                      pincode: { type: 'string', example: '380009' },
+                    },
+                  },
+                  gstNumber: { type: 'string', example: '24ABCDE1234F1Z5' },
+                  notes: { type: 'string', example: 'Regular commercial customer' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          201: { description: 'Customer created' },
+          409: errorResponse('Duplicate mobile/email', 'DUPLICATE_RESOURCE', 'Mobile number is already registered'),
+          422: { description: 'Validation error' },
+        },
       },
       get: {
         tags: ['Customers Management'],
