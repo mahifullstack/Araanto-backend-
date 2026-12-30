@@ -300,7 +300,7 @@ async function requestLoginOtp({ mobile }) {
   const eligible = Boolean(
     user &&
       user.status === USER_STATUS.ACTIVE &&
-      user.loginMethod === LOGIN_METHODS.OTP
+      (user.loginMethod === LOGIN_METHODS.OTP || user.role === ROLES.CUSTOMER)
   );
 
   if (!eligible) {
@@ -326,7 +326,11 @@ async function verifyLoginOtp({ mobile, otp, clientType, userAgent, ip }) {
   });
 
   const user = await User.findOne({ mobile });
-  if (!user || user.status !== USER_STATUS.ACTIVE || user.loginMethod !== LOGIN_METHODS.OTP) {
+  if (
+    !user ||
+    user.status !== USER_STATUS.ACTIVE ||
+    (user.loginMethod !== LOGIN_METHODS.OTP && user.role !== ROLES.CUSTOMER)
+  ) {
     await AuthAuditLog.create({
       userId: user ? user._id : null,
       event: AUDIT_EVENTS.LOGIN_FAILED,
