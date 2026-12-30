@@ -176,6 +176,7 @@ async function ingestPoints({ userId, points }) {
   let accepted = 0;
   let duplicates = 0;
   const rejected = [];
+  const acceptedPoints = [];
   let newestPoint = null;
 
   for (const pt of points) {
@@ -214,6 +215,13 @@ async function ingestPoints({ userId, points }) {
         clientPointId: pt.clientPointId,
       });
       accepted += 1;
+      acceptedPoints.push({
+        latitude: pt.latitude,
+        longitude: pt.longitude,
+        accuracy: pt.accuracy ?? null,
+        isMocked: Boolean(pt.isMocked),
+        capturedAt,
+      });
       if (!newestPoint || capturedAt > newestPoint.capturedAt) {
         newestPoint = {
           latitude: pt.latitude,
@@ -248,6 +256,16 @@ async function ingestPoints({ userId, points }) {
         },
         { upsert: true }
       );
+    }
+  }
+
+  // Non-blocking geofence evaluation hook (Module 4.26)
+  if (acceptedPoints.length > 0) {
+    try {
+      const geofenceEvaluator = require('./geofenceEvaluator.service');
+      await geofenceEvaluator.evaluatePoints(userId, acceptedPoints, now);
+    } catch {
+      // Geofence evaluation failures must never fail point ingestion
     }
   }
 
@@ -302,6 +320,7 @@ async function getEmployeeHistoryPoints({ userId, dateStr }) {
 }
 
 module.exports = {
+  hasCurrentConsent,
   getMyStatus,
   recordConsent,
   startDuty,

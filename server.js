@@ -40,6 +40,10 @@ app.use(
     credentials: true,
   })
 );
+const { handleRazorpayWebhook } = require('./controllers/razorpayWebhook.controller');
+
+// Raw body route MUST be mounted BEFORE express.json() for HMAC signature verification
+app.post('/api/v1/webhooks/razorpay', express.raw({ type: 'application/json', limit: '100kb' }), handleRazorpayWebhook);
 app.use(express.json({ limit: '100kb' }));
 app.use(cookieParser());
 app.use(mongoSanitize());

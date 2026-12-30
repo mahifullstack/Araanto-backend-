@@ -11,6 +11,7 @@ const { normalizeMobile } = require('../utils/mobile');
 
 const LOGIN_ID_REGEX = /^(?!cus-)[a-z0-9._-]{4,30}$/;
 const PASSWORD_REGEX = /^(?=.*[A-Za-z])(?=.*\d).{8,64}$/;
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * Validates Super Admin seed inputs from environment without any fallback password.
@@ -19,6 +20,7 @@ function validateSeedConfig(seedConfig) {
   const loginId = (seedConfig.SUPER_ADMIN_LOGIN_ID || '').trim().toLowerCase();
   const name = (seedConfig.SUPER_ADMIN_NAME || '').trim();
   const mobile = normalizeMobile(seedConfig.SUPER_ADMIN_MOBILE || '');
+  const email = (seedConfig.SUPER_ADMIN_EMAIL || '').trim().toLowerCase();
   const password = seedConfig.SUPER_ADMIN_PASSWORD || '';
 
   if (!LOGIN_ID_REGEX.test(loginId)) {
@@ -32,13 +34,16 @@ function validateSeedConfig(seedConfig) {
   if (!mobile) {
     throw new Error('SUPER_ADMIN_MOBILE must be a valid Indian mobile number');
   }
+  if (email && !EMAIL_REGEX.test(email)) {
+    throw new Error('SUPER_ADMIN_EMAIL must be a valid email address');
+  }
   if (!PASSWORD_REGEX.test(password)) {
     throw new Error(
       'SUPER_ADMIN_PASSWORD must be 8-64 characters and contain at least one letter and one number'
     );
   }
 
-  return { loginId, name, mobile, password };
+  return { loginId, name, mobile, email: email || undefined, password };
 }
 
 /**
@@ -48,14 +53,26 @@ async function seedSuperAdmin({ resetPassword = false, config = env } = {}) {
   const existing = await User.findOne({ role: ROLES.SUPER_ADMIN });
 
   if (existing && !resetPassword) {
+    const configEmail = (config.SUPER_ADMIN_EMAIL || '').trim().toLowerCase();
+    if (configEmail && !existing.email) {
+      if (!EMAIL_REGEX.test(configEmail)) {
+        throw new Error('SUPER_ADMIN_EMAIL must be a valid email address');
+      }
+      existing.email = configEmail;
+      await existing.save();
+      return { action: 'email_updated', user: existing };
+    }
     return { action: 'exists', user: existing };
   }
 
-  const { loginId, name, mobile, password } = validateSeedConfig(config);
+  const { loginId, name, mobile, email, password } = validateSeedConfig(config);
   const passwordHash = await bcrypt.hash(password, config.BCRYPT_ROUNDS || 12);
 
   if (existing && resetPassword) {
     existing.passwordHash = passwordHash;
+    if (email && !existing.email) {
+      existing.email = email;
+    }
     existing.failedLoginCount = 0;
     existing.lockedUntil = null;
     existing.mustChangePassword = false;
@@ -82,6 +99,7 @@ async function seedSuperAdmin({ resetPassword = false, config = env } = {}) {
     role: ROLES.SUPER_ADMIN,
     loginId,
     mobile,
+    ...(email ? { email } : {}),
     passwordHash,
     loginMethod: LOGIN_METHODS.PASSWORD,
     permissions: [],

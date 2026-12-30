@@ -61,6 +61,7 @@ const invoiceSchema = new mongoose.Schema(
     },
     category: { type: String, trim: true, maxlength: 80, default: '' },
     releasedToCustomer: { type: Boolean, default: false },
+    codAllowed: { type: Boolean, default: false },
     cancelReason: { type: String, trim: true, maxlength: 500, default: '' },
     history: {
       type: [

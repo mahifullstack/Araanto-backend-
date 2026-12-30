@@ -87,6 +87,14 @@ const swaggerSpec = {
     { name: 'Accounting & Finance', description: 'Module 4.22: Invoices, credit notes, payments, customer ledger, challan charges, and financial reports' },
     { name: 'Billing Sync', description: 'Module 4.23: External billing software adapter, CSV/XLSX import preview & confirm, export, conflicts, outbox' },
     { name: 'Employee Location Tracking', description: 'Module 4.11: Consent-based duty tracking, batched points, live/stale status, history view logs, nearby engineers' },
+    { name: 'Attendance Management', description: 'Module 4.12: Clock-in/out, presence detection, Sales approvals, regularisations, working hours, office locations, CSV export' },
+    { name: 'KRA & Performance', description: 'Module 4.13: Read-only metric providers, KRA templates & assignments, reviews, publish snapshot freeze, and revisions' },
+    { name: 'HRM & Payroll', description: 'Module 4.24: Employees, masters, shifts, holidays, leaves, policies, salary structures, payroll runs, payslips, PDF, CSV' },
+    { name: 'Master Clock & Presence', description: 'Module 4.25: Authoritative server time, ETag-enabled attendance widget, live presence board, totals, and hour summaries' },
+    { name: 'Geofencing & Area Monitoring', description: 'Module 4.26: Geofences, ENTER/EXIT event evaluation, home/base arrival alerts, distances, and area monitor' },
+    { name: 'AI Chatbot', description: 'Module 4.14: Customer FAQ assistant, grounded KB articles, daily usage limits, feedback, and mock/Anthropic adapters' },
+    { name: 'Video Calls (Popin)', description: 'Module 4.15: Instant/scheduled video calls, staff invites, webhook ingestion, and unmatched event linking' },
+    { name: 'Customer App & Payments (Razorpay / COD)', description: 'Module 4.30: App config, home summary, payables, Razorpay orders/verify/webhook, reconciliation, and COD workflow' },
   ],
   components: {
     securitySchemes: {
@@ -3461,6 +3469,390 @@ const swaggerSpec = {
     },
     '/api/v1/complaints/{id}/nearby-engineers': {
       get: { tags: ['Employee Location Tracking'], summary: 'Suggest ON_DUTY_LIVE engineers near complaint coordinates', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/me/attendance/today': {
+      get: { tags: ['Attendance Management'], summary: 'Get today attendance status and sessions', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/me/attendance/clock-in': {
+      post: { tags: ['Attendance Management'], summary: 'Clock in (idempotent via clientRequestId)', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Clocked in' }, 200: { description: 'Idempotent replay' }, 409: { description: 'Already clocked in' } } },
+    },
+    '/api/v1/me/attendance/clock-out': {
+      post: { tags: ['Attendance Management'], summary: 'Clock out and compute worked minutes', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Clocked out' }, 409: { description: 'Not clocked in' } } },
+    },
+    '/api/v1/me/attendance': {
+      get: { tags: ['Attendance Management'], summary: 'List own attendance sessions', security: [{ bearerAuth: [] }], parameters: [{ in: 'query', name: 'from', schema: { type: 'string' } }, { in: 'query', name: 'to', schema: { type: 'string' } }, { in: 'query', name: 'state', schema: { type: 'string', enum: ['OPEN', 'CLOSED', 'INCOMPLETE', 'REGULARISED'] } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/me/attendance/summary': {
+      get: { tags: ['Attendance Management'], summary: 'Get own working hours summary', security: [{ bearerAuth: [] }], parameters: [{ in: 'query', name: 'from', schema: { type: 'string' } }, { in: 'query', name: 'to', schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/me/regularisations': {
+      post: { tags: ['Attendance Management'], summary: 'Submit attendance regularisation request', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Created' }, 409: { description: 'Duplicate pending request' } } },
+      get: { tags: ['Attendance Management'], summary: 'List own regularisation requests', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/me/regularisations/{id}/cancel': {
+      post: { tags: ['Attendance Management'], summary: 'Cancel own pending regularisation request', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Cancelled' } } },
+    },
+    '/api/v1/attendance': {
+      get: { tags: ['Attendance Management'], summary: 'Admin list attendance sessions', security: [{ bearerAuth: [] }], parameters: [{ in: 'query', name: 'userId', schema: { type: 'string' } }, { in: 'query', name: 'role', schema: { type: 'string' } }, { in: 'query', name: 'state', schema: { type: 'string' } }, { in: 'query', name: 'presence', schema: { type: 'string' } }, { in: 'query', name: 'approvalStatus', schema: { type: 'string' } }, { in: 'query', name: 'date', schema: { type: 'string' } }, { in: 'query', name: 'from', schema: { type: 'string' } }, { in: 'query', name: 'to', schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/attendance/presence': {
+      get: { tags: ['Attendance Management'], summary: 'Admin live presence summary (IN_OFFICE / ON_FIELD / UNKNOWN)', security: [{ bearerAuth: [] }], parameters: [{ in: 'query', name: 'date', schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/attendance/pending-approvals': {
+      get: { tags: ['Attendance Management'], summary: 'Admin list sessions with pending IN/OUT approvals', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/attendance/export': {
+      get: { tags: ['Attendance Management'], summary: 'Admin export attendance sessions as CSV', security: [{ bearerAuth: [] }], responses: { 200: { description: 'CSV file' } } },
+    },
+    '/api/v1/attendance/users/{userId}/summary': {
+      get: { tags: ['Attendance Management'], summary: 'Admin get user working hours summary', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'userId', required: true, schema: { type: 'string' } }, { in: 'query', name: 'from', schema: { type: 'string' } }, { in: 'query', name: 'to', schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/attendance/{id}': {
+      get: { tags: ['Attendance Management'], summary: 'Admin get attendance session detail and audit trail', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' }, 404: { description: 'Not found' } } },
+    },
+    '/api/v1/attendance/{id}/approve': {
+      post: { tags: ['Attendance Management'], summary: 'Admin approve or reject IN/OUT punch', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Decided' }, 403: { description: 'Self-approval denied' }, 409: { description: 'Already decided' } } },
+    },
+    '/api/v1/regularisations': {
+      get: { tags: ['Attendance Management'], summary: 'Admin list regularisation requests', security: [{ bearerAuth: [] }], parameters: [{ in: 'query', name: 'status', schema: { type: 'string' } }, { in: 'query', name: 'userId', schema: { type: 'string' } }, { in: 'query', name: 'workDate', schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/regularisations/{id}/decide': {
+      post: { tags: ['Attendance Management'], summary: 'Admin approve or reject regularisation request', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Decided' }, 403: { description: 'Self-approval denied' }, 409: { description: 'Overlap or already decided' } } },
+    },
+    '/api/v1/office-locations': {
+      get: { tags: ['Attendance Management'], summary: 'Admin list office locations', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+      post: { tags: ['Attendance Management'], summary: 'Admin create office location', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Created' } } },
+    },
+    '/api/v1/office-locations/{id}': {
+      patch: { tags: ['Attendance Management'], summary: 'Admin update office location', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+      delete: { tags: ['Attendance Management'], summary: 'Admin deactivate office location', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Deactivated' } } },
+    },
+    '/api/v1/performance/metrics': {
+      get: { tags: ['KRA & Performance'], summary: 'List metric definitions and availability', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/performance/employees': {
+      get: { tags: ['KRA & Performance'], summary: 'List employees with period metrics (batched)', security: [{ bearerAuth: [] }], parameters: [{ in: 'query', name: 'role', schema: { type: 'string', enum: ['SALES', 'ENGINEER'] } }, { in: 'query', name: 'search', schema: { type: 'string' } }, { in: 'query', name: 'from', schema: { type: 'string' } }, { in: 'query', name: 'to', schema: { type: 'string' } }, { in: 'query', name: 'page', schema: { type: 'integer' } }, { in: 'query', name: 'limit', schema: { type: 'integer' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/performance/employees/{id}': {
+      get: { tags: ['KRA & Performance'], summary: 'Get employee performance detail with active KRA targets', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }, { in: 'query', name: 'from', schema: { type: 'string' } }, { in: 'query', name: 'to', schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/performance/employees/{id}/activity': {
+      get: { tags: ['KRA & Performance'], summary: 'Drill-down underlying records for an employee metric', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }, { in: 'query', name: 'type', schema: { type: 'string', enum: ['tasks', 'feedback', 'attendance', 'regularisations', 'sales', 'salesActivities', 'customers'] } }, { in: 'query', name: 'from', schema: { type: 'string' } }, { in: 'query', name: 'to', schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/kra-templates': {
+      get: { tags: ['KRA & Performance'], summary: 'List KRA templates', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+      post: { tags: ['KRA & Performance'], summary: 'Create KRA template', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Created' } } },
+    },
+    '/api/v1/kra-templates/{id}': {
+      patch: { tags: ['KRA & Performance'], summary: 'Update KRA template', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/kra-assignments': {
+      get: { tags: ['KRA & Performance'], summary: 'List KRA assignments', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+      post: { tags: ['KRA & Performance'], summary: 'Assign KRA template snapshot to employee for a period', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Assigned' } } },
+    },
+    '/api/v1/performance-reviews': {
+      get: { tags: ['KRA & Performance'], summary: 'List performance reviews', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+      post: { tags: ['KRA & Performance'], summary: 'Create draft performance review', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Created' } } },
+    },
+    '/api/v1/performance-reviews/{id}': {
+      get: { tags: ['KRA & Performance'], summary: 'Get review (live snapshot for DRAFT, frozen for PUBLISHED)', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+      patch: { tags: ['KRA & Performance'], summary: 'Update draft performance review', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' }, 409: { description: 'Review locked' } } },
+    },
+    '/api/v1/performance-reviews/{id}/publish': {
+      post: { tags: ['KRA & Performance'], summary: 'Publish review and freeze snapshot', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Published' } } },
+    },
+    '/api/v1/performance-reviews/{id}/revise': {
+      post: { tags: ['KRA & Performance'], summary: 'Create revision on published review preserving previous snapshot', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Revised' } } },
+    },
+    '/api/v1/me/performance': {
+      get: { tags: ['KRA & Performance'], summary: 'Employee views own performance (if feature enabled)', security: [{ bearerAuth: [] }], parameters: [{ in: 'query', name: 'from', schema: { type: 'string' } }, { in: 'query', name: 'to', schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' }, 403: { description: 'Feature disabled' } } },
+    },
+    '/api/v1/me/performance-reviews': {
+      get: { tags: ['KRA & Performance'], summary: 'Employee views own published reviews (if feature enabled)', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' }, 403: { description: 'Feature disabled' } } },
+    },
+    '/api/v1/employees': {
+      get: { tags: ['HRM & Payroll'], summary: 'List employee profiles', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+      post: { tags: ['HRM & Payroll'], summary: 'Create employee profile for staff user', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Created' } } },
+    },
+    '/api/v1/employees/{id}': {
+      get: { tags: ['HRM & Payroll'], summary: 'Get employee profile by ID', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+      patch: { tags: ['HRM & Payroll'], summary: 'Update employee profile', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/employees/{id}/attendance-summary': {
+      get: { tags: ['HRM & Payroll'], summary: 'Get classified monthly attendance summary for employee', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }, { in: 'query', name: 'month', required: true, schema: { type: 'string', example: '2026-11' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/employees/{id}/salary-structures': {
+      get: { tags: ['HRM & Payroll'], summary: 'List employee salary structures', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+      post: { tags: ['HRM & Payroll'], summary: 'Create new effective-dated salary structure', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 201: { description: 'Created' } } },
+    },
+    '/api/v1/departments': {
+      get: { tags: ['HRM & Payroll'], summary: 'List departments', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+      post: { tags: ['HRM & Payroll'], summary: 'Create department', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Created' } } },
+    },
+    '/api/v1/departments/{id}': {
+      patch: { tags: ['HRM & Payroll'], summary: 'Update department', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/designations': {
+      get: { tags: ['HRM & Payroll'], summary: 'List designations', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+      post: { tags: ['HRM & Payroll'], summary: 'Create designation', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Created' } } },
+    },
+    '/api/v1/designations/{id}': {
+      patch: { tags: ['HRM & Payroll'], summary: 'Update designation', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/shifts': {
+      get: { tags: ['HRM & Payroll'], summary: 'List shifts', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+      post: { tags: ['HRM & Payroll'], summary: 'Create shift', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Created' } } },
+    },
+    '/api/v1/shifts/{id}': {
+      patch: { tags: ['HRM & Payroll'], summary: 'Update shift', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/holidays': {
+      get: { tags: ['HRM & Payroll'], summary: 'List holidays', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+      post: { tags: ['HRM & Payroll'], summary: 'Create holiday', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Created' } } },
+    },
+    '/api/v1/holidays/{id}': {
+      patch: { tags: ['HRM & Payroll'], summary: 'Update holiday', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/leave-records': {
+      get: { tags: ['HRM & Payroll'], summary: 'List leave records', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+      post: { tags: ['HRM & Payroll'], summary: 'Create leave record', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Created' } } },
+    },
+    '/api/v1/leave-records/{id}/void': {
+      post: { tags: ['HRM & Payroll'], summary: 'Void a leave record', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Voided' } } },
+    },
+    '/api/v1/payroll/policies': {
+      get: { tags: ['HRM & Payroll'], summary: 'List payroll policies', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+      post: { tags: ['HRM & Payroll'], summary: 'Create payroll policy', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Created' } } },
+    },
+    '/api/v1/payroll/runs': {
+      get: { tags: ['HRM & Payroll'], summary: 'List payroll runs', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+      post: { tags: ['HRM & Payroll'], summary: 'Create draft payroll run', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Created' }, 409: { description: 'Policy missing' } } },
+    },
+    '/api/v1/payroll/runs/{id}': {
+      get: { tags: ['HRM & Payroll'], summary: 'Get payroll run by ID', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/payroll/runs/{id}/calculate': {
+      post: { tags: ['HRM & Payroll'], summary: 'Calculate payroll run and generate/update payslips', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Calculated' } } },
+    },
+    '/api/v1/payroll/runs/{id}/submit-review': {
+      post: { tags: ['HRM & Payroll'], summary: 'Submit draft payroll run for review', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Submitted' } } },
+    },
+    '/api/v1/payroll/runs/{id}/finalize': {
+      post: { tags: ['HRM & Payroll'], summary: 'Finalize payroll run and publish payslips', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Finalized' }, 409: { description: 'Blockers or locked' } } },
+    },
+    '/api/v1/payroll/runs/{id}/reopen': {
+      post: { tags: ['HRM & Payroll'], summary: 'SUPER_ADMIN reopens finalized run when no payslip is PAID', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Reopened' } } },
+    },
+    '/api/v1/payroll/runs/{id}/payslips': {
+      get: { tags: ['HRM & Payroll'], summary: 'List payslips for a payroll run', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/payroll/runs/{id}/export': {
+      get: { tags: ['HRM & Payroll'], summary: 'Export payroll run payslips as CSV', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'CSV file' } } },
+    },
+    '/api/v1/payslips/{id}/adjustments': {
+      post: { tags: ['HRM & Payroll'], summary: 'Add incentive or deduction adjustment to payslip', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/payslips/{id}/payment': {
+      patch: { tags: ['HRM & Payroll'], summary: 'Record manual payment status on payslip', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/payslips/{id}/pdf': {
+      get: { tags: ['HRM & Payroll'], summary: 'Download payslip PDF (admin)', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'PDF file' } } },
+    },
+    '/api/v1/me/employee-profile': {
+      get: { tags: ['HRM & Payroll'], summary: 'Staff views own employee profile', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/me/payslips': {
+      get: { tags: ['HRM & Payroll'], summary: 'Employee lists own published payslips', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/me/payslips/{id}/pdf': {
+      get: { tags: ['HRM & Payroll'], summary: 'Employee downloads own published payslip PDF', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'PDF file' } } },
+    },
+    '/api/v1/clock/now': {
+      get: { tags: ['Master Clock & Presence'], summary: 'Authoritative server UTC & IST time', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/me/widgets/attendance': {
+      get: { tags: ['Master Clock & Presence'], summary: 'Lightweight attendance widget summary with ETag / 304 support', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' }, 304: { description: 'Not Modified' } } },
+    },
+    '/api/v1/presence/board': {
+      get: { tags: ['Master Clock & Presence'], summary: 'Admin live presence board with totals', security: [{ bearerAuth: [] }], parameters: [{ in: 'query', name: 'date', schema: { type: 'string' } }, { in: 'query', name: 'role', schema: { type: 'string' } }, { in: 'query', name: 'departmentId', schema: { type: 'string' } }, { in: 'query', name: 'presence', schema: { type: 'string' } }, { in: 'query', name: 'search', schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/presence/totals': {
+      get: { tags: ['Master Clock & Presence'], summary: 'Presence totals by status and role', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/presence/hours': {
+      get: { tags: ['Master Clock & Presence'], summary: 'Day, week, or month worked/approved hour summaries', security: [{ bearerAuth: [] }], parameters: [{ in: 'query', name: 'period', schema: { type: 'string', enum: ['day', 'week', 'month'] } }, { in: 'query', name: 'date', schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/presence/hours/export': {
+      get: { tags: ['Master Clock & Presence'], summary: 'Export hour summaries as CSV', security: [{ bearerAuth: [] }], responses: { 200: { description: 'CSV file' } } },
+    },
+    '/api/v1/geofences': {
+      get: { tags: ['Geofencing & Area Monitoring'], summary: 'List geofences', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+      post: { tags: ['Geofencing & Area Monitoring'], summary: 'Create geofence (HOME_BASE / CUSTOMER_SITE / AREA)', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Created' } } },
+    },
+    '/api/v1/geofences/{id}': {
+      patch: { tags: ['Geofencing & Area Monitoring'], summary: 'Update geofence (resets state if moved/deactivated)', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/geofence-events': {
+      get: { tags: ['Geofencing & Area Monitoring'], summary: 'List geofence ENTER/EXIT events', security: [{ bearerAuth: [] }], parameters: [{ in: 'query', name: 'userId', schema: { type: 'string' } }, { in: 'query', name: 'geofenceId', schema: { type: 'string' } }, { in: 'query', name: 'date', schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/area-monitor': {
+      get: { tags: ['Geofencing & Area Monitoring'], summary: 'Area-wise live staff and task counts', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/area-monitor/suggestions': {
+      get: { tags: ['Geofencing & Area Monitoring'], summary: 'Suggest nearby on-duty engineers for unassigned tasks', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/area-monitor/{geofenceId}': {
+      get: { tags: ['Geofencing & Area Monitoring'], summary: 'Area monitor detail for a single AREA fence', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'geofenceId', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/complaints/{id}/engineer-distances': {
+      get: { tags: ['Geofencing & Area Monitoring'], summary: 'Approximate straight-line distance from assigned engineers to site', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/employee-locations/permissions': {
+      get: { tags: ['Geofencing & Area Monitoring'], summary: 'Overview of employee OS location permission statuses', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/me/geofences': {
+      get: { tags: ['Geofencing & Area Monitoring'], summary: 'Employee views applicable geofences', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/me/geofences/{id}/acknowledge': {
+      post: { tags: ['Geofencing & Area Monitoring'], summary: 'Employee acknowledges HOME_BASE geofence', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Acknowledged' } } },
+    },
+    '/api/v1/me/geofence-events': {
+      get: { tags: ['Geofencing & Area Monitoring'], summary: 'Employee views own geofence events', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/engineer/jobs/nearby': {
+      get: { tags: ['Geofencing & Area Monitoring'], summary: 'Assigned open jobs sorted by approximate distance', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/engineer/jobs/{id}/distance': {
+      get: { tags: ['Geofencing & Area Monitoring'], summary: 'Approximate distance to a single assigned job', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/chat/config': {
+      get: { tags: ['AI Chatbot'], summary: 'Customer chatbot enabled status, remaining quota, and disclaimer', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/chat/messages': {
+      post: { tags: ['AI Chatbot'], summary: 'Send message to AI chatbot (masked, grounded in published KB)', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Replied' }, 403: { description: 'Disabled' }, 429: { description: 'Limit reached' }, 503: { description: 'Unavailable' } } },
+    },
+    '/api/v1/chat/conversations': {
+      get: { tags: ['AI Chatbot'], summary: 'Customer lists own chat conversations', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/chat/conversations/{id}': {
+      get: { tags: ['AI Chatbot'], summary: 'Customer fetches own conversation messages', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' }, 404: { description: 'Not found' } } },
+      delete: { tags: ['AI Chatbot'], summary: 'Customer soft-deletes own conversation', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Deleted' } } },
+    },
+    '/api/v1/chat/messages/{id}/feedback': {
+      patch: { tags: ['AI Chatbot'], summary: 'Customer rates assistant message UP or DOWN', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Saved' } } },
+    },
+    '/api/v1/chat/usage': {
+      get: { tags: ['AI Chatbot'], summary: 'Admin views global daily token & request usage', security: [{ bearerAuth: [] }], parameters: [{ in: 'query', name: 'from', schema: { type: 'string' } }, { in: 'query', name: 'to', schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/chat/feedback': {
+      get: { tags: ['AI Chatbot'], summary: 'Admin lists answers marked DOWN (without customer identity)', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/knowledge-articles': {
+      get: { tags: ['AI Chatbot'], summary: 'Admin lists knowledge articles', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+      post: { tags: ['AI Chatbot'], summary: 'Admin creates knowledge article', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Created' } } },
+    },
+    '/api/v1/knowledge-articles/{id}': {
+      patch: { tags: ['AI Chatbot'], summary: 'Admin updates knowledge article', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/video/config': {
+      get: { tags: ['Video Calls (Popin)'], summary: 'Customer video call enabled status & missing contact fields', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/video/slots': {
+      get: { tags: ['Video Calls (Popin)'], summary: 'List available Popin booking slots (cached 60s)', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/video/sessions/instant': {
+      post: { tags: ['Video Calls (Popin)'], summary: 'Create/reuse instant video call session', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Ready' }, 422: { description: 'Missing contact details' } } },
+    },
+    '/api/v1/video/sessions/schedule': {
+      post: { tags: ['Video Calls (Popin)'], summary: 'Schedule a future video call slot', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Scheduled' }, 409: { description: 'Slot not available' } } },
+    },
+    '/api/v1/video/sessions/mine': {
+      get: { tags: ['Video Calls (Popin)'], summary: 'Customer lists own video call sessions', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/video/sessions/invite': {
+      post: { tags: ['Video Calls (Popin)'], summary: 'Staff invites customer to a video call', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Invited' } } },
+    },
+    '/api/v1/video/sessions': {
+      get: { tags: ['Video Calls (Popin)'], summary: 'Staff lists video call sessions', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/video/sessions/{id}': {
+      get: { tags: ['Video Calls (Popin)'], summary: 'Get video call session details', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' }, 404: { description: 'Not found' } } },
+    },
+    '/api/v1/video/sessions/{id}/cancel': {
+      post: { tags: ['Video Calls (Popin)'], summary: 'Cancel video call session', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Cancelled' } } },
+    },
+    '/api/v1/video/sessions/{id}/status': {
+      patch: { tags: ['Video Calls (Popin)'], summary: 'Staff updates video session status', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/video/sessions/{id}/provider-cancel-confirmed': {
+      post: { tags: ['Video Calls (Popin)'], summary: 'Staff confirms cancellation in Popin dashboard', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Confirmed' } } },
+    },
+    '/api/v1/video/webhook-events': {
+      get: { tags: ['Video Calls (Popin)'], summary: 'List unmatched Popin webhook events', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/video/webhook-events/{id}/link': {
+      post: { tags: ['Video Calls (Popin)'], summary: 'Manually link unmatched webhook event to a session', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Linked' } } },
+    },
+    '/api/v1/webhooks/popin': {
+      post: { tags: ['Video Calls (Popin)'], summary: 'Receive Popin call lifecycle webhooks (X-API-KEY required)', responses: { 200: { description: 'Processed' }, 401: { description: 'Invalid key' } } },
+    },
+    '/api/v1/app/config': {
+      get: { tags: ['Customer App & Payments (Razorpay / COD)'], summary: 'Public app payment flags & config', responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/me/home': {
+      get: { tags: ['Customer App & Payments (Razorpay / COD)'], summary: 'Customer home summary counts', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/me/payables': {
+      get: { tags: ['Customer App & Payments (Razorpay / COD)'], summary: 'Customer released unpaid invoices', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/me/payments/orders': {
+      post: { tags: ['Customer App & Payments (Razorpay / COD)'], summary: 'Create/reuse Razorpay order for payable invoice', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Order created' } } },
+    },
+    '/api/v1/me/payments/verify': {
+      post: { tags: ['Customer App & Payments (Razorpay / COD)'], summary: 'Verify Razorpay signature and settle invoice', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Verified & settled' }, 400: { description: 'Bad signature' } } },
+    },
+    '/api/v1/me/payments': {
+      get: { tags: ['Customer App & Payments (Razorpay / COD)'], summary: 'Customer lists own online payment attempts', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/me/payments/{id}': {
+      get: { tags: ['Customer App & Payments (Razorpay / COD)'], summary: 'Customer gets own online payment attempt', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' }, 404: { description: 'Not found' } } },
+    },
+    '/api/v1/me/cod-requests': {
+      post: { tags: ['Customer App & Payments (Razorpay / COD)'], summary: 'Customer requests Cash on Delivery for invoice', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Requested' } } },
+      get: { tags: ['Customer App & Payments (Razorpay / COD)'], summary: 'Customer lists own COD requests', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/me/cod-requests/{id}/cancel': {
+      post: { tags: ['Customer App & Payments (Razorpay / COD)'], summary: 'Customer cancels COD request', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Cancelled' } } },
+    },
+    '/api/v1/online-payments': {
+      get: { tags: ['Customer App & Payments (Razorpay / COD)'], summary: 'Staff lists online payments', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/online-payments/{id}/recheck': {
+      post: { tags: ['Customer App & Payments (Razorpay / COD)'], summary: 'Run reconciliation recheck on pending payments', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Rechecked' } } },
+    },
+    '/api/v1/online-payments/{id}/review': {
+      post: { tags: ['Customer App & Payments (Razorpay / COD)'], summary: 'Clear needsReview flag with note', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Reviewed' } } },
+    },
+    '/api/v1/invoices/{id}/cod': {
+      patch: { tags: ['Customer App & Payments (Razorpay / COD)'], summary: 'Enable/disable COD for an invoice', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/cod-requests': {
+      get: { tags: ['Customer App & Payments (Razorpay / COD)'], summary: 'Staff lists COD requests', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/cod-requests/{id}/approve': {
+      post: { tags: ['Customer App & Payments (Razorpay / COD)'], summary: 'Approve and assign COD request', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Approved' } } },
+    },
+    '/api/v1/cod-requests/{id}/reject': {
+      post: { tags: ['Customer App & Payments (Razorpay / COD)'], summary: 'Reject COD request with reason', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Rejected' } } },
+    },
+    '/api/v1/cod-requests/{id}/collect': {
+      post: { tags: ['Customer App & Payments (Razorpay / COD)'], summary: 'Assigned staff marks COD cash collected', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Collected' } } },
+    },
+    '/api/v1/cod-requests/{id}/confirm': {
+      post: { tags: ['Customer App & Payments (Razorpay / COD)'], summary: 'Confirm cash received and post 4.22 CASH payment', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Confirmed' } } },
+    },
+    '/api/v1/webhooks/razorpay': {
+      post: { tags: ['Customer App & Payments (Razorpay / COD)'], summary: 'Razorpay raw-body HMAC webhook endpoint', responses: { 200: { description: 'Processed' }, 400: { description: 'Invalid signature' } } },
     },
   },
 };

@@ -54,6 +54,43 @@ const myBillingRoutes = require('./myBilling.routes');
 const billingSyncRoutes = require('./billingSync.routes');
 const myTrackingRoutes = require('./myTracking.routes');
 const employeeLocationRoutes = require('./employeeLocation.routes');
+const myAttendanceRoutes = require('./myAttendance.routes');
+const attendanceRoutes = require('./attendance.routes');
+const { myRegularisationRoutes, adminRegularisationRoutes } = require('./regularisation.routes');
+const officeLocationRoutes = require('./officeLocation.routes');
+const {
+  performanceRoutes,
+  kraTemplateRoutes,
+  kraAssignmentRoutes,
+  performanceReviewRoutes,
+} = require('./performance.routes');
+const performanceController = require('../controllers/performance.controller');
+const employeeRoutes = require('./employee.routes');
+const {
+  departmentRoutes,
+  designationRoutes,
+  shiftRoutes,
+  holidayRoutes,
+  leaveRecordRoutes,
+} = require('./hrMaster.routes');
+const { payrollRoutes, payslipRoutes } = require('./payroll.routes');
+const myPayrollRoutes = require('./myPayroll.routes');
+const clockRoutes = require('./clock.routes');
+const widgetRoutes = require('./widget.routes');
+const presenceBoardRoutes = require('./presenceBoard.routes');
+const { geofenceRoutes, geofenceEventRoutes } = require('./geofence.routes');
+const { areaMonitorRoutes } = require('./areaMonitor.routes');
+const geofenceController = require('../controllers/geofence.controller');
+const areaMonitorController = require('../controllers/areaMonitor.controller');
+const chatRoutes = require('./chat.routes');
+const knowledgeRoutes = require('./knowledge.routes');
+const videoSessionRoutes = require('./videoSession.routes');
+const webhookRoutes = require('./webhook.routes');
+const { appConfigRoutes, myHomeRoutes } = require('./customerApp.routes');
+const { myOnlinePaymentRoutes, staffOnlinePaymentRoutes } = require('./onlinePayment.routes');
+const { myCodRoutes, staffCodRoutes } = require('./cod.routes');
+const codController = require('../controllers/cod.controller');
+const { setCodAllowedSchema } = require('../utils/validations/onlinePayment.validation');
 const employeeLocationController = require('../controllers/employeeLocation.controller');
 const invoiceController = require('../controllers/invoice.controller');
 const ledgerController = require('../controllers/ledger.controller');
@@ -84,6 +121,19 @@ router.use('/me/complaints', myComplaintRoutes);
 router.use('/complaints', complaintRoutes);
 router.use('/attachments', attachmentRoutes);
 router.use('/engineers', engineerRoutes);
+router.get(
+  '/engineer/jobs/nearby',
+  authenticate,
+  authorize(ROLES.ENGINEER),
+  areaMonitorController.getNearbyJobs
+);
+router.get(
+  '/engineer/jobs/:id/distance',
+  authenticate,
+  authorize(ROLES.ENGINEER),
+  validateObjectIdParam('id'),
+  areaMonitorController.getJobDistance
+);
 router.use('/engineer/jobs', engineerJobRoutes);
 router.use('/engineer/tasks', engineerTaskRoutes);
 router.use('/tasks', adminTaskRoutes);
@@ -115,7 +165,96 @@ router.use('/me/documents', myDocumentRoutes);
 router.use('/invoices', invoiceRoutes);
 router.use('/payments', paymentRoutes);
 router.use('/me/tracking', myTrackingRoutes);
+router.use('/me/attendance', myAttendanceRoutes);
+router.use('/me/regularisations', myRegularisationRoutes);
+router.get(
+  '/me/performance',
+  authenticate,
+  authorize(ROLES.SALES, ROLES.ENGINEER),
+  performanceController.getMyPerformance
+);
+router.get(
+  '/me/performance-reviews',
+  authenticate,
+  authorize(ROLES.SALES, ROLES.ENGINEER),
+  performanceController.getMyReviews
+);
+router.use('/me/widgets', widgetRoutes);
+router.get(
+  '/me/geofences',
+  authenticate,
+  authorize(ROLES.SALES, ROLES.ENGINEER),
+  geofenceController.listMyGeofences
+);
+router.post(
+  '/me/geofences/:id/acknowledge',
+  authenticate,
+  authorize(ROLES.SALES, ROLES.ENGINEER),
+  validateObjectIdParam('id'),
+  geofenceController.acknowledgeGeofence
+);
+router.get(
+  '/me/geofence-events',
+  authenticate,
+  authorize(ROLES.SALES, ROLES.ENGINEER),
+  geofenceController.listMyEvents
+);
+router.use('/app', appConfigRoutes);
+router.use('/me/payments', myOnlinePaymentRoutes);
+router.use('/me/cod-requests', myCodRoutes);
+router.use('/me', myHomeRoutes);
+router.use('/me', myPayrollRoutes);
 router.use('/me', myBillingRoutes);
+router.use('/online-payments', staffOnlinePaymentRoutes);
+router.use('/cod-requests', staffCodRoutes);
+router.patch(
+  '/invoices/:id/cod',
+  authenticate,
+  authorize(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.ACCOUNTANT),
+  requirePermission(PERMISSIONS.COD_MANAGE),
+  validateObjectIdParam('id'),
+  validate(setCodAllowedSchema),
+  codController.setInvoiceCodAllowed
+);
+router.use('/clock', clockRoutes);
+router.use('/presence', presenceBoardRoutes);
+router.use('/geofences', geofenceRoutes);
+router.use('/geofence-events', geofenceEventRoutes);
+router.use('/area-monitor', areaMonitorRoutes);
+router.use('/chat', chatRoutes);
+router.use('/knowledge-articles', knowledgeRoutes);
+router.use('/video', videoSessionRoutes);
+router.use('/webhooks', webhookRoutes);
+router.get(
+  '/employee-locations/permissions',
+  authenticate,
+  authorize(ROLES.SUPER_ADMIN, ROLES.ADMIN),
+  requirePermission(PERMISSIONS.LOCATION_VIEW),
+  areaMonitorController.getPermissionOverview
+);
+router.get(
+  '/complaints/:id/engineer-distances',
+  authenticate,
+  authorize(ROLES.SUPER_ADMIN, ROLES.ADMIN),
+  requirePermission(PERMISSIONS.LOCATION_VIEW),
+  validateObjectIdParam('id'),
+  areaMonitorController.getEngineerDistancesForComplaint
+);
+router.use('/employees', employeeRoutes);
+router.use('/departments', departmentRoutes);
+router.use('/designations', designationRoutes);
+router.use('/shifts', shiftRoutes);
+router.use('/holidays', holidayRoutes);
+router.use('/leave-records', leaveRecordRoutes);
+router.use('/payroll', payrollRoutes);
+router.use('/payslips', payslipRoutes);
+router.use('/performance', performanceRoutes);
+router.use('/kra-templates', kraTemplateRoutes);
+router.use('/kra-assignments', kraAssignmentRoutes);
+router.use('/performance-reviews', performanceReviewRoutes);
+router.use('/attendance', attendanceRoutes);
+router.use('/regularisations', adminRegularisationRoutes);
+router.use('/office-locations', officeLocationRoutes);
 router.use('/billing-sync', billingSyncRoutes);
 router.use('/employee-locations', employeeLocationRoutes);
 router.get(

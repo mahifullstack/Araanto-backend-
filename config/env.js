@@ -44,6 +44,7 @@ const envSchema = z
     SUPER_ADMIN_LOGIN_ID: z.string().optional().default(''),
     SUPER_ADMIN_NAME: z.string().optional().default(''),
     SUPER_ADMIN_MOBILE: z.string().optional().default(''),
+    SUPER_ADMIN_EMAIL: z.string().trim().toLowerCase().optional().default(''),
     SUPER_ADMIN_PASSWORD: z.string().optional().default(''),
     PUBLIC_BASE_URL: z.string().trim().default('http://localhost:5000'),
     PRODUCT_IMAGE_MAX_MB: z.coerce.number().int().min(1).max(25).default(5),
@@ -113,6 +114,55 @@ const envSchema = z
     LOCATION_MAX_BATCH: z.coerce.number().int().min(1).max(500).default(100),
     DUTY_MAX_HOURS: z.coerce.number().int().min(1).max(24).default(14),
     CONSENT_VERSION: z.coerce.number().int().min(1).default(1),
+    ATTENDANCE_ROLES: z.string().trim().default('SALES,ENGINEER'),
+    ATTENDANCE_APPROVAL_ROLES: z.string().trim().default('SALES'),
+    MAX_SESSION_HOURS: z.coerce.number().int().min(1).max(24).default(16),
+    REGULARISATION_MAX_DAYS_BACK: z.coerce.number().int().min(1).max(90).default(7),
+    EMPLOYEE_CAN_VIEW_OWN_PERFORMANCE: booleanString,
+    PERFORMANCE_MAX_RANGE_DAYS: z.coerce.number().int().min(1).max(1095).default(366),
+    EMPLOYEE_ID_PREFIX: z.string().trim().min(1).max(10).default('EMP'),
+    PAYSLIP_ENABLED: booleanStringDefaultTrue,
+    WIDGET_REFRESH_SECONDS: z.coerce.number().int().min(30).max(3600).default(300),
+    WEEK_STARTS_ON: z.coerce.number().int().min(0).max(6).default(1),
+    GEOFENCE_ENABLED: booleanStringDefaultTrue,
+    HOME_ARRIVAL_ALERT_ENABLED: booleanString,
+    GEOFENCE_CONFIRM_POINTS: z.coerce.number().int().min(1).max(10).default(2),
+    GEOFENCE_EXIT_BUFFER_METERS: z.coerce.number().min(0).max(1000).default(50),
+    GEOFENCE_EVENT_COOLDOWN_MINUTES: z.coerce.number().int().min(1).max(1440).default(60),
+    GEOFENCE_EVENT_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+    CHATBOT_ENABLED: booleanString,
+    CHATBOT_PROVIDER: z.enum(['anthropic', 'mock']).default('anthropic'),
+    CHATBOT_API_KEY: z.string().trim().optional().default(''),
+    CHATBOT_MODEL: z.string().trim().default('claude-haiku-5-5'),
+    CHATBOT_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(50).max(4096).default(600),
+    CHATBOT_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(20000),
+    CHATBOT_HISTORY_MESSAGES: z.coerce.number().int().min(1).max(50).default(10),
+    CHATBOT_USER_DAILY_LIMIT: z.coerce.number().int().min(1).max(500).default(30),
+    CHATBOT_GLOBAL_DAILY_LIMIT: z.coerce.number().int().min(1).max(100000).default(1000),
+    CHATBOT_CONTEXT_MAX_CHARS: z.coerce.number().int().min(1000).max(100000).default(20000),
+    CHATBOT_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(90),
+    CHATBOT_SUPPORT_PHONE: z.string().trim().optional().default(''),
+    VIDEO_CALL_ENABLED: booleanString,
+    VIDEO_PROVIDER: z.enum(['popin', 'mock']).default('popin'),
+    POPIN_BASE_URL: z.string().trim().default('https://widget01.popin.to/api/v1/external'),
+    POPIN_API_KEY: z.string().trim().optional().default(''),
+    POPIN_SELLER_TOKEN: z.string().trim().optional().default(''),
+    POPIN_GROUP: z.string().trim().optional().default(''),
+    POPIN_WEBHOOK_KEY: z.string().trim().optional().default(''),
+    POPIN_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
+    VIDEO_DAILY_LIMIT_PER_CUSTOMER: z.coerce.number().int().min(1).max(100).default(5),
+    VIDEO_INSTANT_EXPIRY_HOURS: z.coerce.number().int().min(1).max(72).default(2),
+    VIDEO_WEBHOOK_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(90),
+    ONLINE_PAYMENT_ENABLED: booleanString,
+    PAYMENT_GATEWAY: z.enum(['razorpay', 'mock']).default('razorpay'),
+    RAZORPAY_KEY_ID: z.string().trim().optional().default(''),
+    RAZORPAY_KEY_SECRET: z.string().trim().optional().default(''),
+    RAZORPAY_WEBHOOK_SECRET: z.string().trim().optional().default(''),
+    ALLOW_TEST_PAYMENT_KEYS: booleanString,
+    PAYMENT_ALLOW_PARTIAL: booleanString,
+    COD_ENABLED: booleanString,
+    COD_MAX_AMOUNT_PAISE: z.coerce.number().int().min(0).default(0),
+    PAYMENT_RECONCILE_MINUTES: z.coerce.number().int().min(1).max(1440).default(10),
   })
   .superRefine((data, ctx) => {
     const clientUrls = (data.CLIENT_URLS || '*')
@@ -152,7 +202,82 @@ const envSchema = z
       }
     }
 
+    if (data.CHATBOT_ENABLED && data.CHATBOT_PROVIDER === 'anthropic' && !data.CHATBOT_API_KEY) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['CHATBOT_API_KEY'],
+        message: 'CHATBOT_API_KEY is required when CHATBOT_ENABLED=true and CHATBOT_PROVIDER=anthropic',
+      });
+    }
+
+    if (data.VIDEO_CALL_ENABLED && data.VIDEO_PROVIDER === 'popin') {
+      if (!data.POPIN_API_KEY) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['POPIN_API_KEY'],
+          message: 'POPIN_API_KEY is required when VIDEO_CALL_ENABLED=true and VIDEO_PROVIDER=popin',
+        });
+      }
+      if (!data.POPIN_SELLER_TOKEN) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['POPIN_SELLER_TOKEN'],
+          message: 'POPIN_SELLER_TOKEN is required when VIDEO_CALL_ENABLED=true and VIDEO_PROVIDER=popin',
+        });
+      }
+      if (!data.POPIN_GROUP) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['POPIN_GROUP'],
+          message: 'POPIN_GROUP is required when VIDEO_CALL_ENABLED=true and VIDEO_PROVIDER=popin',
+        });
+      }
+    }
+
+    if (data.ONLINE_PAYMENT_ENABLED && data.PAYMENT_GATEWAY === 'razorpay') {
+      if (!data.RAZORPAY_KEY_ID || !data.RAZORPAY_KEY_SECRET) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['RAZORPAY_KEY_ID'],
+          message: 'RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET are required when ONLINE_PAYMENT_ENABLED=true',
+        });
+      }
+    }
+
     if (data.NODE_ENV === 'production') {
+      if (data.ONLINE_PAYMENT_ENABLED && data.PAYMENT_GATEWAY === 'mock') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['PAYMENT_GATEWAY'],
+          message: 'In production, PAYMENT_GATEWAY cannot be "mock" when ONLINE_PAYMENT_ENABLED=true',
+        });
+      }
+      if (
+        data.ONLINE_PAYMENT_ENABLED &&
+        data.PAYMENT_GATEWAY === 'razorpay' &&
+        data.RAZORPAY_KEY_ID.startsWith('rzp_test_') &&
+        !data.ALLOW_TEST_PAYMENT_KEYS
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['RAZORPAY_KEY_ID'],
+          message: 'Production refuses rzp_test_ keys unless ALLOW_TEST_PAYMENT_KEYS=true',
+        });
+      }
+      if (data.VIDEO_CALL_ENABLED && data.VIDEO_PROVIDER === 'mock') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['VIDEO_PROVIDER'],
+          message: 'In production, VIDEO_PROVIDER cannot be "mock" when VIDEO_CALL_ENABLED=true',
+        });
+      }
+      if (data.CHATBOT_ENABLED && data.CHATBOT_PROVIDER === 'mock') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['CHATBOT_PROVIDER'],
+          message: 'In production, CHATBOT_PROVIDER cannot be "mock" when CHATBOT_ENABLED=true',
+        });
+      }
       if (data.JWT_ACCESS_SECRET.length < 32 || data.JWT_ACCESS_SECRET === EXAMPLE_JWT_SECRET) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
@@ -216,9 +341,25 @@ function validateEnv(rawEnv = process.env) {
       .filter(Boolean)
   );
 
+  const attendanceRoles = Object.freeze(
+    (parsed.data.ATTENDANCE_ROLES || '')
+      .split(',')
+      .map((r) => r.trim().toUpperCase())
+      .filter(Boolean)
+  );
+
+  const attendanceApprovalRoles = Object.freeze(
+    (parsed.data.ATTENDANCE_APPROVAL_ROLES || '')
+      .split(',')
+      .map((r) => r.trim().toUpperCase())
+      .filter(Boolean)
+  );
+
   return Object.freeze({
     ...parsed.data,
     clientUrls,
+    attendanceRoles,
+    attendanceApprovalRoles,
   });
 }
 

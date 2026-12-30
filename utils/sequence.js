@@ -90,6 +90,22 @@ async function generateDocumentNo() {
   return `DOC-${String(seq).padStart(6, '0')}`;
 }
 
+async function generateEmployeeCode() {
+  const seq = await getNextSequence('employee');
+  const { env } = require('../config/env');
+  return `${env.EMPLOYEE_ID_PREFIX || 'EMP'}-${String(seq).padStart(6, '0')}`;
+}
+
+async function generateVideoCallNo() {
+  const seq = await getNextSequence('videoSession');
+  return `VC-${String(seq).padStart(6, '0')}`;
+}
+
+async function generateCodNo() {
+  const seq = await getNextSequence('codRequest');
+  return `COD-${String(seq).padStart(6, '0')}`;
+}
+
 module.exports = {
   getNextSequence,
   generateCustomerId,
@@ -101,4 +117,7 @@ module.exports = {
   generateItemCode,
   generateMovementNo,
   generateDocumentNo,
+  generateEmployeeCode,
+  generateVideoCallNo,
+  generateCodNo,
 };
