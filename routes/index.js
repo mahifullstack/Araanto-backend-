@@ -76,7 +76,7 @@ const {
 const { payrollRoutes, payslipRoutes } = require('./payroll.routes');
 const myPayrollRoutes = require('./myPayroll.routes');
 const clockRoutes = require('./clock.routes');
-const widgetRoutes = require('./widget.routes');
+const { meWidgetRoutes, publicWidgetRoutes } = require('./widget.routes');
 const presenceBoardRoutes = require('./presenceBoard.routes');
 const { geofenceRoutes, geofenceEventRoutes } = require('./geofence.routes');
 const { areaMonitorRoutes } = require('./areaMonitor.routes');
@@ -91,6 +91,16 @@ const { myOnlinePaymentRoutes, staffOnlinePaymentRoutes } = require('./onlinePay
 const { myCodRoutes, staffCodRoutes } = require('./cod.routes');
 const codController = require('../controllers/cod.controller');
 const { setCodAllowedSchema } = require('../utils/validations/onlinePayment.validation');
+const {
+  meNotificationRoutes,
+  notificationSettingsRoutes,
+  notificationDeliveryRoutes,
+} = require('./customerNotification.routes');
+const reviewRoutes = require('./review.routes');
+const masterDataRoutes = require('./masterData.routes');
+const { approvalRoutes, meReminderRoutes } = require('./approval.routes');
+const myReminderCtrl = require('../controllers/myReminder.controller');
+const reportRoutes = require('./report.routes');
 const employeeLocationController = require('../controllers/employeeLocation.controller');
 const invoiceController = require('../controllers/invoice.controller');
 const ledgerController = require('../controllers/ledger.controller');
@@ -118,6 +128,14 @@ router.use('/sales', saleRoutes);
 router.use('/sales-activities', salesActivityRoutes);
 router.use('/sales-reports', salesReportRoutes);
 router.use('/me/complaints', myComplaintRoutes);
+const reviewController = require('../controllers/review.controller');
+router.post(
+  '/complaints/:id/review-share',
+  authenticate,
+  authorize(ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.ENGINEER),
+  validateObjectIdParam('id'),
+  reviewController.shareReviewLink
+);
 router.use('/complaints', complaintRoutes);
 router.use('/attachments', attachmentRoutes);
 router.use('/engineers', engineerRoutes);
@@ -179,7 +197,8 @@ router.get(
   authorize(ROLES.SALES, ROLES.ENGINEER),
   performanceController.getMyReviews
 );
-router.use('/me/widgets', widgetRoutes);
+router.use('/me/widgets', meWidgetRoutes);
+router.use('/widgets', publicWidgetRoutes);
 router.get(
   '/me/geofences',
   authenticate,
@@ -202,9 +221,15 @@ router.get(
 router.use('/app', appConfigRoutes);
 router.use('/me/payments', myOnlinePaymentRoutes);
 router.use('/me/cod-requests', myCodRoutes);
+router.use('/me', meNotificationRoutes);
+router.use('/me', meReminderRoutes);
 router.use('/me', myHomeRoutes);
 router.use('/me', myPayrollRoutes);
 router.use('/me', myBillingRoutes);
+router.use('/notification-settings', notificationSettingsRoutes);
+router.use('/notification-deliveries', notificationDeliveryRoutes);
+router.use('/', reviewRoutes);
+router.use('/', masterDataRoutes);
 router.use('/online-payments', staffOnlinePaymentRoutes);
 router.use('/cod-requests', staffCodRoutes);
 router.patch(
@@ -326,7 +351,16 @@ router.get(
   repairReportController.getReport
 );
 router.use('/service-categories', serviceCategoryRoutes);
+router.post(
+  '/reminders/:id/cancel',
+  authenticate,
+  authorize(ROLES.SUPER_ADMIN, ROLES.ADMIN),
+  validateObjectIdParam('id'),
+  myReminderCtrl.cancelReminder
+);
 router.use('/reminders', reminderRoutes);
+router.use('/approval-requests', approvalRoutes);
+router.use('/', reportRoutes);
 router.use('/notifications', notificationRoutes);
 router.use('/assignment-options', assignmentOptionRoutes);
 router.use('/', assignmentRoutes);

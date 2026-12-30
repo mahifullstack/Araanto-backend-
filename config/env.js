@@ -163,6 +163,20 @@ const envSchema = z
     COD_ENABLED: booleanString,
     COD_MAX_AMOUNT_PAISE: z.coerce.number().int().min(0).default(0),
     PAYMENT_RECONCILE_MINUTES: z.coerce.number().int().min(1).max(1440).default(10),
+    PUSH_ENABLED: booleanString,
+    FIREBASE_SERVICE_ACCOUNT_PATH: z.string().trim().optional().default(''),
+    SMS_NOTIFY_ENABLED: booleanString,
+    WHATSAPP_NOTIFY_ENABLED: booleanString,
+    NOTIFY_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(5),
+    NOTIFY_JOB_SECONDS: z.coerce.number().int().min(5).max(3600).default(30),
+    NOTIFICATION_RETENTION_DAYS: z.coerce.number().int().min(1).max(730).default(180),
+    WIDGET_TOKEN_DAYS: z.coerce.number().int().min(1).max(90).default(30),
+    WIDGET_TASK_LIMIT: z.coerce.number().int().min(1).max(20).default(5),
+    WIDGET_REMINDER_LIMIT: z.coerce.number().int().min(1).max(20).default(3),
+    APPROVAL_EXPIRY_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+    REPORT_MAX_RANGE_DAYS: z.coerce.number().int().min(1).max(1095).default(366),
+    REPORT_MAX_EXPORT_ROWS: z.coerce.number().int().min(10).max(100000).default(10000),
+    REPORT_QUERY_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(20000),
   })
   .superRefine((data, ctx) => {
     const clientUrls = (data.CLIENT_URLS || '*')

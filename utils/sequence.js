@@ -106,6 +106,11 @@ async function generateCodNo() {
   return `COD-${String(seq).padStart(6, '0')}`;
 }
 
+async function generateApprovalNo() {
+  const seq = await getNextSequence('approvalRequest');
+  return `APR-${String(seq).padStart(6, '0')}`;
+}
+
 module.exports = {
   getNextSequence,
   generateCustomerId,
@@ -120,4 +125,5 @@ module.exports = {
   generateEmployeeCode,
   generateVideoCallNo,
   generateCodNo,
+  generateApprovalNo,
 };

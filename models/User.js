@@ -86,6 +86,11 @@ const userSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    notifyPrefs: {
+      push: { type: Boolean, default: true },
+      sms: { type: Boolean, default: true },
+      whatsapp: { type: Boolean, default: true },
+    },
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',

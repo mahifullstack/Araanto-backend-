@@ -35,6 +35,15 @@ const notificationSchema = new mongoose.Schema(
       ref: 'Reminder',
       default: null,
     },
+    refModel: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+    refId: {
+      type: mongoose.Schema.Types.ObjectId,
+      default: null,
+    },
     sound: {
       type: Boolean,
       default: false,

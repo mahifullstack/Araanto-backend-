@@ -25,6 +25,10 @@ const reminderSchema = new mongoose.Schema(
     kind: { type: String, enum: Object.values(REMINDER_KINDS), required: true },
     ruleType: { type: String, enum: [...Object.values(REMINDER_RULES), null], default: null },
     title: { type: String, required: true, trim: true, maxlength: 150 },
+    description: { type: String, trim: true, maxlength: 1000, default: '' },
+    priority: { type: String, enum: ['LOW', 'NORMAL', 'HIGH'], default: 'NORMAL' },
+    reminderType: { type: String, trim: true, default: null },
+    dueAt: { type: Date, default: null },
     message: { type: String, required: true, trim: true, maxlength: 1000 },
     filters: {
       area: { type: String, trim: true, maxlength: 100, default: '' },

@@ -95,6 +95,11 @@ const swaggerSpec = {
     { name: 'AI Chatbot', description: 'Module 4.14: Customer FAQ assistant, grounded KB articles, daily usage limits, feedback, and mock/Anthropic adapters' },
     { name: 'Video Calls (Popin)', description: 'Module 4.15: Instant/scheduled video calls, staff invites, webhook ingestion, and unmatched event linking' },
     { name: 'Customer App & Payments (Razorpay / COD)', description: 'Module 4.30: App config, home summary, payables, Razorpay orders/verify/webhook, reconciliation, and COD workflow' },
+    { name: 'Customer Notifications & Google Review', description: 'Module 4.32: Customer notification inbox, device tokens, preferences, outbox deliveries, and Google Review sharing' },
+    { name: 'Mobile Widgets', description: 'Module 4.33: Read-only widget tokens, combined widget summary with ETag/304, and widget task list' },
+    { name: 'Master Data & Categories', description: 'Module 4.27: Unified dropdown lookups, adapters for existing categories, MasterValue CRUD, usage protection, and category mappings' },
+    { name: 'Reminders & Super Admin Approvals', description: 'Module 4.29: Reminder assignments/completion, Super Admin approval requests with password re-verification, atomic execution, and retry' },
+    { name: 'Reports & Analytics', description: 'Module 4.31: Permission-scoped management reports, CSV/XLSX exports, dashboard summary cards, and export audit logs' },
   ],
   components: {
     securitySchemes: {
@@ -3967,6 +3972,131 @@ const swaggerSpec = {
     },
     '/api/v1/webhooks/razorpay': {
       post: { tags: ['Customer App & Payments (Razorpay / COD)'], summary: 'Razorpay raw-body HMAC webhook endpoint', responses: { 200: { description: 'Processed' }, 400: { description: 'Invalid signature' } } },
+    },
+    '/api/v1/me/notifications': {
+      get: { tags: ['Customer Notifications & Google Review'], summary: 'List own notifications (unread filter, pagination)', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/me/notifications/unread-count': {
+      get: { tags: ['Customer Notifications & Google Review'], summary: 'Get unread notification count', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/me/notifications/read-all': {
+      post: { tags: ['Customer Notifications & Google Review'], summary: 'Mark all own notifications as read', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/me/notifications/{id}/read': {
+      patch: { tags: ['Customer Notifications & Google Review'], summary: 'Mark single notification as read', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' }, 404: { description: 'Not found' } } },
+    },
+    '/api/v1/me/devices': {
+      post: { tags: ['Customer Notifications & Google Review'], summary: 'Register push device token (moves to latest user)', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Registered' } } },
+      delete: { tags: ['Customer Notifications & Google Review'], summary: 'Remove push device token', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Removed' } } },
+    },
+    '/api/v1/me/notification-preferences': {
+      get: { tags: ['Customer Notifications & Google Review'], summary: 'Get own push/sms/whatsapp preferences', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+      patch: { tags: ['Customer Notifications & Google Review'], summary: 'Update own notification preferences', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/notification-settings': {
+      get: { tags: ['Customer Notifications & Google Review'], summary: 'Admin get event channel settings', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+      put: { tags: ['Customer Notifications & Google Review'], summary: 'Admin update event channel settings', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/notification-deliveries': {
+      get: { tags: ['Customer Notifications & Google Review'], summary: 'Admin list notification outbox deliveries', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/notification-deliveries/{id}/retry': {
+      post: { tags: ['Customer Notifications & Google Review'], summary: 'Admin retry failed/dead delivery', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Queued' } } },
+    },
+    '/api/v1/review-settings': {
+      put: { tags: ['Customer Notifications & Google Review'], summary: 'Admin configure Google Review link (https Google hosts only)', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/complaints/{id}/review-share': {
+      post: { tags: ['Customer Notifications & Google Review'], summary: 'Assigned engineer or admin shares Google Review link', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 201: { description: 'Shared' }, 429: { description: 'Cooldown/limit reached' } } },
+    },
+    '/api/v1/me/review-shares/{id}/opened': {
+      post: { tags: ['Customer Notifications & Google Review'], summary: 'Customer records opening the Google Review link', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Recorded' } } },
+    },
+    '/api/v1/review-shares': {
+      get: { tags: ['Customer Notifications & Google Review'], summary: 'Admin lists Google Review shares', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/me/widgets/token': {
+      post: { tags: ['Mobile Widgets'], summary: 'Issue read-only widget token for current session', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Issued' } } },
+      delete: { tags: ['Mobile Widgets'], summary: 'Revoke widget token for current session', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Revoked' } } },
+    },
+    '/api/v1/widgets/summary': {
+      get: { tags: ['Mobile Widgets'], summary: 'Combined widget summary (attendance, tasks, reminders, bell) with ETag/304', security: [{ bearerAuth: [] }], parameters: [{ in: 'header', name: 'X-Widget-Token', schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' }, 304: { description: 'Not Modified' }, 401: { description: 'Invalid/expired token' } } },
+    },
+    '/api/v1/widgets/tasks': {
+      get: { tags: ['Mobile Widgets'], summary: 'Short widget task list by bucket (new/today/upcoming)', security: [{ bearerAuth: [] }], parameters: [{ in: 'header', name: 'X-Widget-Token', schema: { type: 'string' } }, { in: 'query', name: 'bucket', schema: { type: 'string', enum: ['new', 'today', 'upcoming'] } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/lookups': {
+      get: { tags: ['Master Data & Categories'], summary: 'Active dropdown options by type (ETag/304, optional areaId/locationId)', security: [{ bearerAuth: [] }], parameters: [{ in: 'query', name: 'types', schema: { type: 'string', example: 'SERVICE_CATEGORY,UNIT' } }, { in: 'query', name: 'areaId', schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' }, 304: { description: 'Not Modified' } } },
+    },
+    '/api/v1/master-types': {
+      get: { tags: ['Master Data & Categories'], summary: 'List registered master data types and metadata', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/master-data/{type}': {
+      get: { tags: ['Master Data & Categories'], summary: 'List master values for a type', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'type', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+      post: { tags: ['Master Data & Categories'], summary: 'Create master value for a type', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'type', required: true, schema: { type: 'string' } }], responses: { 201: { description: 'Created' } } },
+    },
+    '/api/v1/master-data/{type}/{id}': {
+      patch: { tags: ['Master Data & Categories'], summary: 'Update master value', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'type', required: true, schema: { type: 'string' } }, { in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+      delete: { tags: ['Master Data & Categories'], summary: 'Delete unused non-system master value', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'type', required: true, schema: { type: 'string' } }, { in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Deleted' }, 409: { description: 'Protected or in use' } } },
+    },
+    '/api/v1/master-data/{type}/{id}/status': {
+      patch: { tags: ['Master Data & Categories'], summary: 'Activate or deactivate master value', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'type', required: true, schema: { type: 'string' } }, { in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/master-data/{type}/{id}/usage': {
+      get: { tags: ['Master Data & Categories'], summary: 'Check reference usage counts for a master value', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'type', required: true, schema: { type: 'string' } }, { in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/master-data/{type}/{id}/history': {
+      get: { tags: ['Master Data & Categories'], summary: 'Get audit history for a master value', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'type', required: true, schema: { type: 'string' } }, { in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/category-mappings/{sourceType}/{categoryId}': {
+      get: { tags: ['Master Data & Categories'], summary: 'Get area/location mapping for a category', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'sourceType', required: true, schema: { type: 'string' } }, { in: 'path', name: 'categoryId', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+      put: { tags: ['Master Data & Categories'], summary: 'Update area/location mapping for a category', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'sourceType', required: true, schema: { type: 'string' } }, { in: 'path', name: 'categoryId', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Updated' } } },
+    },
+    '/api/v1/reminders/{id}/cancel': {
+      post: { tags: ['Reminders & Super Admin Approvals'], summary: 'Cancel reminder and stop future occurrences', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Cancelled' } } },
+    },
+    '/api/v1/me/reminders': {
+      get: { tags: ['Reminders & Super Admin Approvals'], summary: 'List own reminder assignments', security: [{ bearerAuth: [] }], parameters: [{ in: 'query', name: 'status', schema: { type: 'string', enum: ['pending', 'completed', 'overdue'] } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/me/reminders/counts': {
+      get: { tags: ['Reminders & Super Admin Approvals'], summary: 'Get own reminder pending/completed/overdue counts', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/me/reminders/{assignmentId}/complete': {
+      patch: { tags: ['Reminders & Super Admin Approvals'], summary: 'Mark own reminder assignment completed', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'assignmentId', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Completed' } } },
+    },
+    '/api/v1/approval-requests': {
+      post: { tags: ['Reminders & Super Admin Approvals'], summary: 'Admin requests Super Admin approval for deactivate/archive/delete', security: [{ bearerAuth: [] }], responses: { 201: { description: 'Created' }, 409: { description: 'Already open' } } },
+      get: { tags: ['Reminders & Super Admin Approvals'], summary: 'List approval requests (Admin sees own, Super Admin all)', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/approval-requests/{id}': {
+      get: { tags: ['Reminders & Super Admin Approvals'], summary: 'Get approval request details and history', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/approval-requests/{id}/cancel': {
+      post: { tags: ['Reminders & Super Admin Approvals'], summary: 'Requester cancels pending approval request', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Cancelled' } } },
+    },
+    '/api/v1/approval-requests/{id}/approve': {
+      post: { tags: ['Reminders & Super Admin Approvals'], summary: 'SUPER_ADMIN approves and executes request (password re-entry required)', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Executed' }, 403: { description: 'Wrong password or forbidden' } } },
+    },
+    '/api/v1/approval-requests/{id}/reject': {
+      post: { tags: ['Reminders & Super Admin Approvals'], summary: 'SUPER_ADMIN rejects pending request with remarks', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Rejected' } } },
+    },
+    '/api/v1/approval-requests/{id}/retry': {
+      post: { tags: ['Reminders & Super Admin Approvals'], summary: 'SUPER_ADMIN retries failed or stuck approval execution', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }], responses: { 200: { description: 'Retried' } } },
+    },
+    '/api/v1/reports': {
+      get: { tags: ['Reports & Analytics'], summary: 'List reports the current user has permission to run', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/reports/{key}': {
+      get: { tags: ['Reports & Analytics'], summary: 'Run a report with IST date filters, pagination, and full summary', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'key', required: true, schema: { type: 'string' } }, { in: 'query', name: 'from', schema: { type: 'string' } }, { in: 'query', name: 'to', schema: { type: 'string' } }, { in: 'query', name: 'page', schema: { type: 'integer' } }, { in: 'query', name: 'limit', schema: { type: 'integer' } }], responses: { 200: { description: 'Generated' }, 403: { description: 'Missing source permission' }, 404: { description: 'Not found' } } },
+    },
+    '/api/v1/reports/{key}/export': {
+      get: { tags: ['Reports & Analytics'], summary: 'Export report as CSV (UTF-8 BOM) or XLSX', security: [{ bearerAuth: [] }], parameters: [{ in: 'path', name: 'key', required: true, schema: { type: 'string' } }, { in: 'query', name: 'format', schema: { type: 'string', enum: ['csv', 'xlsx'] } }], responses: { 200: { description: 'File stream' }, 422: { description: 'Too many rows' } } },
+    },
+    '/api/v1/dashboard/summary': {
+      get: { tags: ['Reports & Analytics'], summary: 'Permission-scoped management dashboard cards', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
+    },
+    '/api/v1/report-exports': {
+      get: { tags: ['Reports & Analytics'], summary: 'SUPER_ADMIN list report export audit logs', security: [{ bearerAuth: [] }], responses: { 200: { description: 'Fetched' } } },
     },
   },
 };
