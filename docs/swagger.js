@@ -1075,7 +1075,7 @@ const swaggerSpec = {
                   city: { type: 'string', example: 'Ahmedabad' },
                   message: { type: 'string', example: 'Need quotation' },
                   quantity: { type: 'integer', minimum: 1, maximum: 1000, default: 1 },
-                  website: { type: 'string', description: 'Honeypot field - leave empty' },
+                  website: { type: 'string', example: '', description: 'Honeypot field - leave empty' },
                 },
               },
             },
@@ -1635,6 +1635,33 @@ const swaggerSpec = {
         summary: 'Raise a new complaint (multipart: title, description, location JSON, photos, audios, videos)',
         security: [{ bearerAuth: [] }],
         parameters: [{ in: 'header', name: 'Idempotency-Key', schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'multipart/form-data': {
+              schema: {
+                type: 'object',
+                required: ['location'],
+                properties: {
+                  title: { type: 'string', example: 'CCTV camera not working' },
+                  description: {
+                    type: 'string',
+                    example: 'Camera 2 near main gate is showing black screen since morning',
+                  },
+                  location: {
+                    type: 'string',
+                    description: 'JSON string for location object (MANUAL, CURRENT, or PREVIOUS)',
+                    example: '{"type":"MANUAL","addressText":"Mota Varachha, Surat, Gujarat","city":"Surat","pincode":"394101"}',
+                  },
+                  productId: { type: 'string', description: 'Optional product ObjectId' },
+                  photos: { type: 'array', items: { type: 'string', format: 'binary' } },
+                  audios: { type: 'array', items: { type: 'string', format: 'binary' } },
+                  videos: { type: 'array', items: { type: 'string', format: 'binary' } },
+                },
+              },
+            },
+          },
+        },
         responses: { 201: { description: 'Complaint submitted' } },
       },
       get: {
