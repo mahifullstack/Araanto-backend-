@@ -236,9 +236,9 @@ const swaggerSpec = {
     '/api/v1/auth/login': {
       post: {
         tags: ['Auth - Public'],
-        summary: 'Password login (loginId, customerId, or mobile)',
+        summary: 'Password login (loginId, email, customerId, or mobile)',
         description:
-          'Authenticates PASSWORD-method users using `loginId`, `customerId`, or `mobile` (e.g. `superadmin`, `CUS-000001`, or `9876543210`). Returns `{ otpRequired: true, challengeToken }` for CUSTOMER when `CUSTOMER_LOGIN_OTP_REQUIRED=true`. Locks account for `LOGIN_LOCK_MINUTES` after `LOGIN_MAX_FAILED` failures.',
+          'Authenticates PASSWORD-method users using `loginId`, `email`, `customerId`, or `mobile` (e.g. `superadmin`, `superadmin@araanto.com`, `CUS-000001`, or `9876543210`). Returns `{ otpRequired: true, challengeToken }` for CUSTOMER when `CUSTOMER_LOGIN_OTP_REQUIRED=true`. Locks account for `LOGIN_LOCK_MINUTES` after `LOGIN_MAX_FAILED` failures.',
         parameters: [clientTypeHeader],
         requestBody: {
           required: true,

@@ -94,7 +94,11 @@ async function loginWithPassword({ identifier, password, clientType, userAgent, 
   const identifierUpper = trimmed.toUpperCase();
   const normalizedMobile = normalizeMobile(trimmed);
 
-  const orConditions = [{ loginId: identifierLower }, { customerId: identifierUpper }];
+  const orConditions = [
+    { loginId: identifierLower },
+    { email: identifierLower },
+    { customerId: identifierUpper },
+  ];
   if (normalizedMobile) {
     orConditions.push({ mobile: normalizedMobile });
   }
