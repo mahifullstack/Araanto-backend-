@@ -1133,7 +1133,44 @@ const swaggerSpec = {
         tags: ['Products Management'],
         summary: 'Create draft product',
         security: [{ bearerAuth: [] }],
-        responses: { 201: { description: 'Product created' } },
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['name', 'categoryId'],
+                additionalProperties: false,
+                properties: {
+                  name: { type: 'string', example: 'HD Dome CCTV Camera' },
+                  categoryId: { type: 'string', example: '69c92a4c1b2c3d4e5f6a7b8c' },
+                  shortDescription: { type: 'string', example: '2MP Full HD indoor dome camera' },
+                  description: { type: 'string', example: 'Night vision HD dome camera suitable for offices and shops.' },
+                  brand: { type: 'string', example: 'Araanto' },
+                  model: { type: 'string', example: 'AR-D200' },
+                  specifications: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      required: ['label', 'value'],
+                      properties: {
+                        label: { type: 'string', example: 'Resolution' },
+                        value: { type: 'string', example: '1080p' },
+                      },
+                    },
+                  },
+                  price: { type: 'number', nullable: true, example: 2500 },
+                  showPrice: { type: 'boolean', example: true },
+                  sortOrder: { type: 'integer', example: 1 },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          201: { description: 'Product created' },
+          422: { description: 'Validation error' },
+        },
       },
       get: {
         tags: ['Products Management'],
@@ -1390,8 +1427,47 @@ const swaggerSpec = {
         tags: ['Sales Management'],
         summary: 'Create a draft sale (supports Idempotency-Key header)',
         security: [{ bearerAuth: [] }],
-        parameters: [{ in: 'header', name: 'Idempotency-Key', schema: { type: 'string' } }],
-        responses: { 201: { description: 'Sale created' } },
+        parameters: [{ in: 'header', name: 'Idempotency-Key', schema: { type: 'string' }, example: 'sale-test-1' }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['customerId', 'items'],
+                additionalProperties: false,
+                properties: {
+                  customerId: { type: 'string', example: '69c92a4c1b2c3d4e5f6a7b8c' },
+                  salesPersonId: { type: 'string', example: '69c92a4c1b2c3d4e5f6a7b8d' },
+                  enquiryId: { type: 'string' },
+                  saleDate: { type: 'string', format: 'date-time', example: '2026-12-30T10:00:00.000Z' },
+                  items: {
+                    type: 'array',
+                    minItems: 1,
+                    items: {
+                      type: 'object',
+                      required: ['quantity', 'ratePaise'],
+                      additionalProperties: false,
+                      properties: {
+                        productId: { type: 'string' },
+                        itemName: { type: 'string', example: 'HD Dome CCTV Camera' },
+                        description: { type: 'string', example: '2MP indoor camera' },
+                        quantity: { type: 'number', example: 2 },
+                        ratePaise: { type: 'integer', example: 250000 },
+                        discountPaise: { type: 'integer', example: 0 },
+                      },
+                    },
+                  },
+                  remarks: { type: 'string', example: 'Walk-in order' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          201: { description: 'Sale created' },
+          422: { description: 'Validation error' },
+        },
       },
       get: {
         tags: ['Sales Management'],
