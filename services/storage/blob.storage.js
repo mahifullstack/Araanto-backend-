@@ -15,13 +15,16 @@ function normalizePathname(relativePath) {
 async function save(relativePath, buffer, options = {}) {
   const pathname = normalizePathname(relativePath);
   const access = options.access || env.BLOB_ACCESS || 'private';
-  const result = await put(pathname, buffer, {
+  const putOptions = {
     access,
     addRandomSuffix: false,
     allowOverwrite: true,
     token: env.BLOB_READ_WRITE_TOKEN,
-    contentType: options.contentType,
-  });
+  };
+  if (options.contentType) {
+    putOptions.contentType = options.contentType;
+  }
+  const result = await put(pathname, buffer, putOptions);
   return result.url;
 }
 

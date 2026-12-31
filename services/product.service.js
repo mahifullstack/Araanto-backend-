@@ -208,17 +208,18 @@ async function processAndSaveImage(file) {
     .webp({ quality: 78 })
     .toBuffer();
 
-  await storage.save(mainRelPath, mainBuffer);
+  const savedMain = await storage.save(mainRelPath, mainBuffer, { contentType: 'image/webp' });
+  let savedThumb;
   try {
-    await storage.save(thumbRelPath, thumbBuffer);
+    savedThumb = await storage.save(thumbRelPath, thumbBuffer, { contentType: 'image/webp' });
   } catch (err) {
-    await storage.remove(mainRelPath).catch(() => {});
+    await storage.remove(savedMain || mainRelPath).catch(() => {});
     throw err;
   }
 
   return {
-    path: mainRelPath,
-    thumbPath: thumbRelPath,
+    path: savedMain || mainRelPath,
+    thumbPath: savedThumb || thumbRelPath,
   };
 }
 
