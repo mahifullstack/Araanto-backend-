@@ -12,6 +12,7 @@ const AppError = require('../utils/AppError');
 const { generateCustomerId } = require('../utils/sequence');
 const { escapeRegex } = require('../utils/text');
 const User = require('../models/User');
+const { Otp } = require('../models/Otp');
 const { CustomerProfile, CUSTOMER_SOURCES } = require('../models/CustomerProfile');
 const { CustomerActivity, CUSTOMER_ACTIVITY_EVENTS } = require('../models/CustomerActivity');
 const tokenService = require('./token.service');
@@ -596,6 +597,9 @@ async function updateCustomerMobile({ actor, id, mobile }) {
   await user.save();
 
   await tokenService.revokeAllUserSessions(user._id);
+
+  // Clear stale/placeholder OTP records on both old and new numbers so OTP works immediately after mobile change
+  await Otp.deleteMany({ mobile: { $in: [prevMobile, mobile] } });
 
   await CustomerActivity.create({
     customerUserId: user._id,

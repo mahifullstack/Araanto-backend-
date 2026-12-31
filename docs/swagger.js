@@ -1509,6 +1509,20 @@ const swaggerSpec = {
         summary: 'Set customerType (NEW | REGISTERED | null) - customer.manage only',
         security: [{ bearerAuth: [] }],
         parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['customerType'],
+                properties: {
+                  customerType: { type: 'string', enum: ['NEW', 'REGISTERED'], nullable: true, example: 'REGISTERED' },
+                },
+              },
+            },
+          },
+        },
         responses: { 200: { description: 'Customer type updated' } },
       },
     },
@@ -1518,6 +1532,20 @@ const swaggerSpec = {
         summary: 'Update customer mobile (revokes all sessions) - customer.manage only',
         security: [{ bearerAuth: [] }],
         parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['mobile'],
+                properties: {
+                  mobile: { type: 'string', example: '9876543299' },
+                },
+              },
+            },
+          },
+        },
         responses: { 200: { description: 'Customer mobile updated' }, 409: errorResponse('Duplicate mobile', 'DUPLICATE_RESOURCE', 'Mobile number is already registered') },
       },
     },
@@ -1527,6 +1555,20 @@ const swaggerSpec = {
         summary: 'Activate/deactivate customer - customer.manage only',
         security: [{ bearerAuth: [] }],
         parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['status'],
+                properties: {
+                  status: { type: 'string', enum: ['ACTIVE', 'INACTIVE'], example: 'ACTIVE' },
+                },
+              },
+            },
+          },
+        },
         responses: { 200: { description: 'Customer status updated' } },
       },
     },
@@ -3030,7 +3072,63 @@ const swaggerSpec = {
         summary: 'Create challan DRAFT (supports Idempotency-Key header)',
         security: [{ bearerAuth: [] }],
         parameters: [{ in: 'header', name: 'Idempotency-Key', required: false, schema: { type: 'string' } }],
-        responses: { 201: { description: 'Challan draft created' } },
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['transactionType', 'challanDate', 'customerId', 'items'],
+                properties: {
+                  transactionType: {
+                    type: 'string',
+                    enum: ['SALE_DELIVERY', 'INSTALLATION', 'SERVICE', 'RETURNABLE', 'OTHER'],
+                    example: 'SALE_DELIVERY',
+                  },
+                  challanDate: {
+                    type: 'string',
+                    format: 'date-time',
+                    example: '2026-12-30T10:00:00.000Z',
+                  },
+                  customerId: {
+                    type: 'string',
+                    example: '6b34e6b0e2411ccb53237f8e',
+                  },
+                  items: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      required: ['itemName', 'quantity'],
+                      properties: {
+                        itemName: { type: 'string', example: 'HD CCTV Camera' },
+                        description: { type: 'string', example: '2MP Dome Camera' },
+                        quantity: { type: 'number', example: 2 },
+                        unit: { type: 'string', enum: ['NOS', 'PCS', 'SET', 'MTR', 'BOX', 'KG'], example: 'NOS' },
+                        remarks: { type: 'string', example: 'Site delivery' },
+                      },
+                    },
+                  },
+                  deliveryAddress: {
+                    type: 'object',
+                    properties: {
+                      addressText: { type: 'string', example: 'Mota Varachha, Surat' },
+                      city: { type: 'string', example: 'Surat' },
+                      state: { type: 'string', example: 'Gujarat' },
+                      pincode: { type: 'string', example: '394101' },
+                      contactName: { type: 'string', example: 'Demo Customer' },
+                      contactMobile: { type: 'string', example: '9000000005' },
+                    },
+                  },
+                  notes: { type: 'string', example: 'Urgent delivery' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          201: { description: 'Challan draft created' },
+          422: { description: 'Validation error' },
+        },
       },
       get: {
         tags: ['Challan Management'],
