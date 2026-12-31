@@ -26,6 +26,8 @@ async function save(relativePath, buffer, options = {}) {
   if (options.contentType) {
     putOptions.contentType = options.contentType;
   }
+  const result = await put(pathname, buffer, putOptions);
+  return result.url;
   try {
     const result = await put(pathname, buffer, putOptions);
     return result.url;
