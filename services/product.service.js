@@ -193,25 +193,38 @@ async function processAndSaveImage(file) {
   }
 
   const baseId = crypto.randomUUID();
-  const mainRelPath = `uploads/products/${baseId}.webp`;
-  const thumbRelPath = `uploads/products/${baseId}-thumb.webp`;
+  let mainBuffer;
+  let thumbBuffer;
+  let ext = 'webp';
+  let contentType = 'image/webp';
 
-  const mainBuffer = await sharp(file.buffer, { limitInputPixels: MAX_IMAGE_PIXELS })
-    .rotate()
-    .resize({ width: 1600, withoutEnlargement: true })
-    .webp({ quality: 82 })
-    .toBuffer();
+  try {
+    mainBuffer = await sharp(file.buffer, { limitInputPixels: MAX_IMAGE_PIXELS })
+      .rotate()
+      .resize({ width: 1600, withoutEnlargement: true })
+      .webp({ quality: 82 })
+      .toBuffer();
 
-  const thumbBuffer = await sharp(file.buffer, { limitInputPixels: MAX_IMAGE_PIXELS })
-    .rotate()
-    .resize({ width: 400, withoutEnlargement: true })
-    .webp({ quality: 78 })
-    .toBuffer();
+    thumbBuffer = await sharp(file.buffer, { limitInputPixels: MAX_IMAGE_PIXELS })
+      .rotate()
+      .resize({ width: 400, withoutEnlargement: true })
+      .webp({ quality: 78 })
+      .toBuffer();
+  } catch (_sharpErr) {
+    // Fallback to original validated image buffer if sharp binary fails on serverless
+    mainBuffer = file.buffer;
+    thumbBuffer = file.buffer;
+    ext = metadata.format === 'jpeg' ? 'jpg' : metadata.format || 'jpg';
+    contentType = `image/${metadata.format || 'jpeg'}`;
+  }
 
-  const savedMain = await storage.save(mainRelPath, mainBuffer, { contentType: 'image/webp' });
+  const mainRelPath = `uploads/products/${baseId}.${ext}`;
+  const thumbRelPath = `uploads/products/${baseId}-thumb.${ext}`;
+
+  const savedMain = await storage.save(mainRelPath, mainBuffer, { contentType });
   let savedThumb;
   try {
-    savedThumb = await storage.save(thumbRelPath, thumbBuffer, { contentType: 'image/webp' });
+    savedThumb = await storage.save(thumbRelPath, thumbBuffer, { contentType });
   } catch (err) {
     await storage.remove(savedMain || mainRelPath).catch(() => {});
     throw err;
