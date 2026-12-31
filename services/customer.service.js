@@ -311,6 +311,7 @@ async function applyProfileUpdates({ user, profile, payload, actorId, allowNotes
         field === 'profilePhoto' &&
         typeof profile.profilePhoto === 'string' &&
         (profile.profilePhoto.startsWith('/uploads/customers/') ||
+          profile.profilePhoto.startsWith('/storage/profilephoto/') ||
           (storage.isBlobUrl && storage.isBlobUrl(profile.profilePhoto)))
       ) {
         oldLocalPhoto = profile.profilePhoto;
@@ -342,6 +343,9 @@ async function applyProfileUpdates({ user, profile, payload, actorId, allowNotes
   if (oldLocalPhoto) {
     if (storage.isBlobUrl && storage.isBlobUrl(oldLocalPhoto)) {
       await storage.remove(oldLocalPhoto).catch(() => {});
+    } else if (oldLocalPhoto.startsWith('/storage/profilephoto/')) {
+      const oldFilePath = path.join(process.cwd(), oldLocalPhoto.replace(/^\/+/, ''));
+      await fs.promises.unlink(oldFilePath).catch(() => {});
     } else {
       const oldFilePath = path.join(process.cwd(), 'public', oldLocalPhoto);
       await fs.promises.unlink(oldFilePath).catch(() => {});

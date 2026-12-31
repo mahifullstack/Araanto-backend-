@@ -1,6 +1,9 @@
 const crypto = require('crypto');
+const fs = require('fs/promises');
+const path = require('path');
 const asyncHandler = require('../utils/asyncHandler');
 const AppError = require('../utils/AppError');
+const { env } = require('../config/env');
 const { ERROR_CODES } = require('../config/constants');
 const { sendSuccess } = require('../utils/response');
 const { ALLOWED_PROFILE_PHOTO_TYPES } = require('../middlewares/upload');
@@ -8,22 +11,55 @@ const storage = require('../services/storage');
 const customerService = require('../services/customer.service');
 const customerHistoryService = require('../services/customerHistory.service');
 
+const LOCAL_PROFILE_PHOTO_DIR = path.join(process.cwd(), 'storage', 'profilephoto');
+
+async function saveProfilePhotoBuffer(buffer, mimeType) {
+  const ext = ALLOWED_PROFILE_PHOTO_TYPES[mimeType] || '.jpg';
+  const filename = `${crypto.randomUUID()}${ext}`;
+  const relativeKey = `profilephoto/${filename}`;
+
+  if (storage.isBlobEnabled && storage.isBlobEnabled()) {
+    return storage.save(relativeKey, buffer, { contentType: mimeType });
+  }
+
+  await fs.mkdir(LOCAL_PROFILE_PHOTO_DIR, { recursive: true });
+  await fs.writeFile(path.join(LOCAL_PROFILE_PHOTO_DIR, filename), buffer);
+  return `/storage/profilephoto/${filename}`;
+}
+
 async function saveProfilePhotoFile(file) {
   if (!file) return undefined;
-  const ext = ALLOWED_PROFILE_PHOTO_TYPES[file.mimetype] || '.jpg';
-  const filename = `${crypto.randomUUID()}${ext}`;
-  const relativePath = `uploads/customers/${filename}`;
-  const stored = await storage.save(relativePath, file.buffer, { contentType: file.mimetype });
-  if (typeof stored === 'string' && /^https?:\/\//.test(stored)) {
-    return stored;
+  return saveProfilePhotoBuffer(file.buffer, file.mimetype);
+}
+
+async function saveBase64ProfilePhoto(dataUri) {
+  const match = /^data:(image\/(?:jpeg|jpg|png|webp));base64,([A-Za-z0-9+/=\s]+)$/i.exec(dataUri);
+  if (!match) {
+    throw new AppError(
+      'Invalid base64 image. Only JPG, PNG, and WEBP are allowed.',
+      422,
+      ERROR_CODES.VALIDATION_ERROR
+    );
   }
-  return `/${relativePath}`;
+  const mimeType = match[1].toLowerCase();
+  const buffer = Buffer.from(match[2].replace(/\s+/g, ''), 'base64');
+  const maxBytes = env.PRODUCT_IMAGE_MAX_MB * 1024 * 1024;
+  if (buffer.length > maxBytes) {
+    throw new AppError(
+      `Profile photo exceeds maximum size of ${env.PRODUCT_IMAGE_MAX_MB}MB`,
+      413,
+      ERROR_CODES.FILE_TOO_LARGE
+    );
+  }
+  return saveProfilePhotoBuffer(buffer, mimeType);
 }
 
 const createCustomer = asyncHandler(async (req, res) => {
   const payload = { ...req.body };
   if (req.file) {
     payload.profilePhoto = await saveProfilePhotoFile(req.file);
+  } else if (typeof payload.profilePhoto === 'string' && payload.profilePhoto.startsWith('data:image/')) {
+    payload.profilePhoto = await saveBase64ProfilePhoto(payload.profilePhoto);
   }
   const customer = await customerService.createCustomer({
     actor: req.user,
@@ -71,6 +107,8 @@ const updateCustomer = asyncHandler(async (req, res) => {
   const payload = { ...req.body };
   if (req.file) {
     payload.profilePhoto = await saveProfilePhotoFile(req.file);
+  } else if (typeof payload.profilePhoto === 'string' && payload.profilePhoto.startsWith('data:image/')) {
+    payload.profilePhoto = await saveBase64ProfilePhoto(payload.profilePhoto);
   }
   if (Object.keys(payload).length === 0) {
     throw new AppError(

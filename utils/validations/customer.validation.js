@@ -50,6 +50,8 @@ const addressOrArraySchema = z
   .union([addressSchema, z.array(addressSchema).max(10)])
   .optional();
 
+const BASE64_IMAGE_REGEX = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=\s]+$/i;
+
 const baseProfileFields = {
   companyName: z.string().trim().max(150).refine(rejectHtml, 'HTML tags are not allowed').optional(),
   contactPerson: z.string().trim().max(100).refine(rejectHtml, 'HTML tags are not allowed').optional(),
@@ -60,8 +62,11 @@ const baseProfileFields = {
   profilePhoto: z
     .string()
     .trim()
-    .max(500)
     .nullable()
+    .refine(
+      (v) => v === null || v === '' || v.length <= 500 || BASE64_IMAGE_REGEX.test(v),
+      'profilePhoto must be a URL/path (<=500 chars) or a valid base64 JPG/PNG/WEBP image'
+    )
     .transform((v) => (v === '' ? null : v))
     .optional(),
 };
