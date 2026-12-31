@@ -16,6 +16,7 @@ const { Otp } = require('../models/Otp');
 const { CustomerProfile, CUSTOMER_SOURCES } = require('../models/CustomerProfile');
 const { CustomerActivity, CUSTOMER_ACTIVITY_EVENTS } = require('../models/CustomerActivity');
 const tokenService = require('./token.service');
+const storage = require('./storage');
 
 function hasPermission(actor, key) {
   if (!actor) return false;
@@ -308,7 +309,8 @@ async function applyProfileUpdates({ user, profile, payload, actorId, allowNotes
       if (
         field === 'profilePhoto' &&
         typeof profile.profilePhoto === 'string' &&
-        profile.profilePhoto.startsWith('/uploads/customers/')
+        (profile.profilePhoto.startsWith('/uploads/customers/') ||
+          (storage.isBlobUrl && storage.isBlobUrl(profile.profilePhoto)))
       ) {
         oldLocalPhoto = profile.profilePhoto;
       }
@@ -337,8 +339,12 @@ async function applyProfileUpdates({ user, profile, payload, actorId, allowNotes
   await profile.save();
 
   if (oldLocalPhoto) {
-    const oldFilePath = path.join(process.cwd(), 'public', oldLocalPhoto);
-    await fs.promises.unlink(oldFilePath).catch(() => {});
+    if (storage.isBlobUrl && storage.isBlobUrl(oldLocalPhoto)) {
+      await storage.remove(oldLocalPhoto).catch(() => {});
+    } else {
+      const oldFilePath = path.join(process.cwd(), 'public', oldLocalPhoto);
+      await fs.promises.unlink(oldFilePath).catch(() => {});
+    }
   }
 
   if (changes.length > 0) {

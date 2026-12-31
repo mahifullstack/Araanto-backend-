@@ -166,6 +166,8 @@ const envSchema = z
     PUSH_ENABLED: booleanString,
     FIREBASE_SERVICE_ACCOUNT_PATH: z.string().trim().optional().default(''),
     FIREBASE_SERVICE_ACCOUNT_JSON: z.string().trim().optional().default(''),
+    BLOB_READ_WRITE_TOKEN: z.string().trim().optional().default(''),
+    BLOB_ACCESS: z.enum(['private', 'public']).optional().default('private'),
     SMS_NOTIFY_ENABLED: booleanString,
     WHATSAPP_NOTIFY_ENABLED: booleanString,
     NOTIFY_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(5),

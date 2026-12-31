@@ -1,23 +1,23 @@
-const fs = require('fs');
-const path = require('path');
 const crypto = require('crypto');
 const asyncHandler = require('../utils/asyncHandler');
 const AppError = require('../utils/AppError');
 const { ERROR_CODES } = require('../config/constants');
 const { sendSuccess } = require('../utils/response');
 const { ALLOWED_PROFILE_PHOTO_TYPES } = require('../middlewares/upload');
+const storage = require('../services/storage');
 const customerService = require('../services/customer.service');
 const customerHistoryService = require('../services/customerHistory.service');
-
-const CUSTOMER_UPLOAD_DIR = path.join(process.cwd(), 'public', 'uploads', 'customers');
 
 async function saveProfilePhotoFile(file) {
   if (!file) return undefined;
   const ext = ALLOWED_PROFILE_PHOTO_TYPES[file.mimetype] || '.jpg';
   const filename = `${crypto.randomUUID()}${ext}`;
-  await fs.promises.mkdir(CUSTOMER_UPLOAD_DIR, { recursive: true });
-  await fs.promises.writeFile(path.join(CUSTOMER_UPLOAD_DIR, filename), file.buffer);
-  return `/uploads/customers/${filename}`;
+  const relativePath = `uploads/customers/${filename}`;
+  const stored = await storage.save(relativePath, file.buffer, { contentType: file.mimetype });
+  if (typeof stored === 'string' && /^https?:\/\//.test(stored)) {
+    return stored;
+  }
+  return `/${relativePath}`;
 }
 
 const createCustomer = asyncHandler(async (req, res) => {
