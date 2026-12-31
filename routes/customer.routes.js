@@ -13,19 +13,28 @@ const {
   listCustomersQuerySchema,
   customerHistoryQuerySchema,
 } = require('../utils/validations/customer.validation');
+const { uploadCustomerPhoto } = require('../middlewares/upload');
 const customerController = require('../controllers/customer.controller');
 
 const router = express.Router();
 
 router.use(authenticate);
 
-router.post('/', validate(createCustomerSchema), customerController.createCustomer);
+router.post('/', uploadCustomerPhoto, validate(createCustomerSchema), customerController.createCustomer);
 router.get('/', validate(listCustomersQuerySchema, 'query'), customerController.listCustomers);
 router.get('/summary', customerController.getSummary);
 router.get('/:id', validateObjectIdParam('id'), customerController.getCustomerById);
+router.put(
+  '/:id',
+  validateObjectIdParam('id'),
+  uploadCustomerPhoto,
+  validate(updateCustomerSchema),
+  customerController.updateCustomer
+);
 router.patch(
   '/:id',
   validateObjectIdParam('id'),
+  uploadCustomerPhoto,
   validate(updateCustomerSchema),
   customerController.updateCustomer
 );

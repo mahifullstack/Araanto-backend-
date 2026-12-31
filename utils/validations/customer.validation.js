@@ -46,13 +46,24 @@ const optionalEmailSchema = z
   .transform((v) => (v === '' ? null : v))
   .optional();
 
+const addressOrArraySchema = z
+  .union([addressSchema, z.array(addressSchema).max(10)])
+  .optional();
+
 const baseProfileFields = {
   companyName: z.string().trim().max(150).refine(rejectHtml, 'HTML tags are not allowed').optional(),
   contactPerson: z.string().trim().max(100).refine(rejectHtml, 'HTML tags are not allowed').optional(),
   alternateMobile: optionalMobileSchema,
   email: optionalEmailSchema,
-  address: addressSchema.optional(),
+  address: addressOrArraySchema,
   gstNumber: gstSchema,
+  profilePhoto: z
+    .string()
+    .trim()
+    .max(500)
+    .nullable()
+    .transform((v) => (v === '' ? null : v))
+    .optional(),
 };
 
 const createCustomerSchema = z
@@ -90,10 +101,7 @@ const updateCustomerSchema = z
     ...baseProfileFields,
     notes: z.string().trim().max(2000).refine(rejectHtml, 'HTML tags are not allowed').optional(),
   })
-  .strict()
-  .refine((data) => Object.keys(data).length > 0, {
-    message: 'At least one field must be provided for update',
-  });
+  .strict();
 
 const updateMyProfileSchema = z
   .object({

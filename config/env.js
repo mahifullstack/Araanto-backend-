@@ -165,6 +165,7 @@ const envSchema = z
     PAYMENT_RECONCILE_MINUTES: z.coerce.number().int().min(1).max(1440).default(10),
     PUSH_ENABLED: booleanString,
     FIREBASE_SERVICE_ACCOUNT_PATH: z.string().trim().optional().default(''),
+    FIREBASE_SERVICE_ACCOUNT_JSON: z.string().trim().optional().default(''),
     SMS_NOTIFY_ENABLED: booleanString,
     WHATSAPP_NOTIFY_ENABLED: booleanString,
     NOTIFY_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(5),

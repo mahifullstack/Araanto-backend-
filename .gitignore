@@ -3,3 +3,5 @@ node_modules/
 *.log
 public/uploads/
 storage/
+secrets/
+*firebase-adminsdk*.json

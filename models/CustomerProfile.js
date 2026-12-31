@@ -62,10 +62,19 @@ const customerProfileSchema = new mongoose.Schema(
       type: addressSchema,
       default: () => ({}),
     },
+    addresses: {
+      type: [addressSchema],
+      default: [],
+    },
     gstNumber: {
       type: String,
       trim: true,
       uppercase: true,
+      default: null,
+    },
+    profilePhoto: {
+      type: String,
+      trim: true,
       default: null,
     },
     customerType: {

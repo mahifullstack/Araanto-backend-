@@ -1,20 +1,37 @@
+const fs = require('fs');
+const path = require('path');
 const { env } = require('../../../config/env');
 const { DeviceToken } = require('../../../models/DeviceToken');
 
 let firebaseApp = null;
 
-function getFirebaseMessaging() {
-  if (!env.PUSH_ENABLED || !env.FIREBASE_SERVICE_ACCOUNT_PATH) return null;
-  if (!firebaseApp) {
-    const admin = require('firebase-admin');
-    // eslint-disable-next-line import/no-dynamic-require, global-require
-    const serviceAccount = require(env.FIREBASE_SERVICE_ACCOUNT_PATH);
-    firebaseApp = admin.apps.length
-      ? admin.apps[0]
-      : admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
+function loadServiceAccount() {
+  if (env.FIREBASE_SERVICE_ACCOUNT_JSON) {
+    return JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON);
   }
-  const admin = require('firebase-admin');
-  return admin.messaging(firebaseApp);
+  if (env.FIREBASE_SERVICE_ACCOUNT_PATH) {
+    const resolved = path.resolve(process.cwd(), env.FIREBASE_SERVICE_ACCOUNT_PATH);
+    return JSON.parse(fs.readFileSync(resolved, 'utf8'));
+  }
+  return null;
+}
+
+function getFirebaseMessaging() {
+  if (!env.PUSH_ENABLED) return null;
+  if (!env.FIREBASE_SERVICE_ACCOUNT_JSON && !env.FIREBASE_SERVICE_ACCOUNT_PATH) return null;
+  const { getApps, initializeApp, cert } = require('firebase-admin/app');
+  const { getMessaging } = require('firebase-admin/messaging');
+  if (!firebaseApp) {
+    const existing = getApps();
+    if (existing.length > 0) {
+      firebaseApp = existing[0];
+    } else {
+      const serviceAccount = loadServiceAccount();
+      if (!serviceAccount) return null;
+      firebaseApp = initializeApp({ credential: cert(serviceAccount) });
+    }
+  }
+  return getMessaging(firebaseApp);
 }
 
 async function sendPush({ userId, title, body }) {
@@ -48,4 +65,4 @@ async function sendPush({ userId, title, body }) {
   return { sent: sentCount > 0, providerMessageId: `fcm:${sentCount}` };
 }
 
-module.exports = { sendPush };
+module.exports = { sendPush, getFirebaseMessaging };

@@ -1,3 +1,5 @@
+const fs = require('fs');
+const path = require('path');
 const mongoose = require('mongoose');
 const {
   ERROR_CODES,
@@ -39,8 +41,14 @@ function formatStaffCustomer(user, profile) {
     contactPerson: profile?.contactPerson || '',
     alternateMobile: profile?.alternateMobile || null,
     email: profile?.email || user.email || null,
-    address: profile?.address || {},
+    address:
+      Array.isArray(profile?.addresses) && profile.addresses.length > 0
+        ? profile.addresses
+        : profile?.address && Object.values(profile.address.toObject?.() || profile.address).some(Boolean)
+          ? [profile.address]
+          : [],
     gstNumber: profile?.gstNumber || null,
+    profilePhoto: profile?.profilePhoto || null,
     customerType: profile?.customerType ?? null,
     customerTypeSetBy: profile?.customerTypeSetBy ? profile.customerTypeSetBy.toString() : null,
     customerTypeSetAt: profile?.customerTypeSetAt || null,
@@ -64,8 +72,14 @@ function formatSelfCustomer(user, profile) {
     contactPerson: profile?.contactPerson || '',
     alternateMobile: profile?.alternateMobile || null,
     email: profile?.email || user.email || null,
-    address: profile?.address || {},
+    address:
+      Array.isArray(profile?.addresses) && profile.addresses.length > 0
+        ? profile.addresses
+        : profile?.address && Object.values(profile.address.toObject?.() || profile.address).some(Boolean)
+          ? [profile.address]
+          : [],
     gstNumber: profile?.gstNumber || null,
+    profilePhoto: profile?.profilePhoto || null,
   };
 }
 
@@ -138,6 +152,13 @@ async function createCustomerWithProfile({
   }
 
   let profile;
+  const rawAddress = profileFields.address;
+  const normalizedAddresses = Array.isArray(rawAddress)
+    ? rawAddress
+    : rawAddress && typeof rawAddress === 'object' && Object.keys(rawAddress).length > 0
+      ? [rawAddress]
+      : [];
+  const primaryAddress = normalizedAddresses[0] || {};
   try {
     profile = await CustomerProfile.create({
       userId: user._id,
@@ -145,8 +166,10 @@ async function createCustomerWithProfile({
       contactPerson: profileFields.contactPerson || '',
       alternateMobile: profileFields.alternateMobile || null,
       email: email ? email.trim().toLowerCase() : profileFields.email || null,
-      address: profileFields.address || {},
+      address: primaryAddress,
+      addresses: normalizedAddresses,
       gstNumber: profileFields.gstNumber || null,
+      profilePhoto: profileFields.profilePhoto || null,
       notes: profileFields.notes || '',
       source,
       createdBy,
@@ -212,6 +235,7 @@ async function createCustomer({ actor, payload }) {
       email: payload.email,
       address: payload.address,
       gstNumber: payload.gstNumber,
+      profilePhoto: payload.profilePhoto,
       notes: payload.notes,
     },
   });
@@ -265,13 +289,28 @@ async function applyProfileUpdates({ user, profile, payload, actorId, allowNotes
     await user.save();
   }
 
-  const simpleFields = ['companyName', 'contactPerson', 'alternateMobile', 'email', 'gstNumber'];
+  const simpleFields = [
+    'companyName',
+    'contactPerson',
+    'alternateMobile',
+    'email',
+    'gstNumber',
+    'profilePhoto',
+  ];
   if (allowNotes) {
     simpleFields.push('notes');
   }
 
+  let oldLocalPhoto = null;
   for (const field of simpleFields) {
     if (payload[field] !== undefined && payload[field] !== profile[field]) {
+      if (
+        field === 'profilePhoto' &&
+        typeof profile.profilePhoto === 'string' &&
+        profile.profilePhoto.startsWith('/uploads/customers/')
+      ) {
+        oldLocalPhoto = profile.profilePhoto;
+      }
       changes.push({ field, from: profile[field] ?? null, to: payload[field] });
       profile[field] = payload[field];
     }
@@ -279,13 +318,27 @@ async function applyProfileUpdates({ user, profile, payload, actorId, allowNotes
 
   if (payload.address !== undefined) {
     const currentAddress = profile.address ? profile.address.toObject?.() || profile.address : {};
-    const nextAddress = { ...currentAddress, ...payload.address };
-    changes.push({ field: 'address', from: currentAddress, to: nextAddress });
-    profile.address = nextAddress;
+    if (Array.isArray(payload.address)) {
+      const nextAddresses = payload.address;
+      const nextPrimary = nextAddresses[0] || {};
+      changes.push({ field: 'addresses', from: profile.addresses || [], to: nextAddresses });
+      profile.addresses = nextAddresses;
+      profile.address = nextPrimary;
+    } else {
+      const nextAddress = { ...currentAddress, ...payload.address };
+      changes.push({ field: 'address', from: currentAddress, to: nextAddress });
+      profile.address = nextAddress;
+      profile.addresses = [nextAddress];
+    }
   }
 
   profile.updatedBy = actorId;
   await profile.save();
+
+  if (oldLocalPhoto) {
+    const oldFilePath = path.join(process.cwd(), 'public', oldLocalPhoto);
+    await fs.promises.unlink(oldFilePath).catch(() => {});
+  }
 
   if (changes.length > 0) {
     await CustomerActivity.create({
