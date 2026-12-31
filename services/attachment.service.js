@@ -137,19 +137,30 @@ async function processAndSaveComplaintFiles({ complaintId, actorId, filesByField
         const fileUuid = crypto.randomUUID();
 
         if (kind === ATTACHMENT_KINDS.PHOTO) {
-          const storageKey = `${complaintId}/${fileUuid}.webp`;
-          // eslint-disable-next-line no-await-in-loop
-          const processed = await sharp(file.path, { limitInputPixels: 40_000_000 })
-            .rotate()
-            .resize({ width: 1600, withoutEnlargement: true })
-            .webp({ quality: 82 })
-            .toBuffer();
+          let processed;
+          let photoExt = 'webp';
+          let photoMime = 'image/webp';
+          try {
+            // eslint-disable-next-line no-await-in-loop
+            processed = await sharp(file.path, { limitInputPixels: 40_000_000 })
+              .rotate()
+              .resize({ width: 1600, withoutEnlargement: true })
+              .webp({ quality: 82 })
+              .toBuffer();
+          } catch (_sharpErr) {
+            // Fallback to original validated image buffer if sharp binary is unavailable
+            // eslint-disable-next-line no-await-in-loop
+            processed = await fsp.readFile(file.path);
+            photoExt = detected.ext || 'jpg';
+            photoMime = detected.mime || 'image/jpeg';
+          }
+          const storageKey = `${complaintId}/${fileUuid}.${photoExt}`;
 
           let savedKey = storageKey;
           if (storage.isBlobEnabled && storage.isBlobEnabled()) {
             // eslint-disable-next-line no-await-in-loop
             savedKey = await storage.save(`private/complaints/${storageKey}`, processed, {
-              contentType: 'image/webp',
+              contentType: photoMime,
             });
           } else {
             const destPath = resolvePrivatePath(storageKey);
@@ -163,7 +174,7 @@ async function processAndSaveComplaintFiles({ complaintId, actorId, filesByField
           attachments.push({
             kind,
             storageKey: savedKey,
-            mimeType: 'image/webp',
+            mimeType: photoMime,
             sizeBytes: processed.length,
             originalName: String(file.originalname || '').slice(0, 255),
             uploadedBy: actorId,
