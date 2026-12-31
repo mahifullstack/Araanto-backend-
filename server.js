@@ -18,6 +18,7 @@ const { startBackgroundJobs } = require('./services/jobs');
 const v1Routes = require('./routes');
 
 const app = express();
+app.set('trust proxy', 1);
 
 app.use(requestId);
 app.use(
@@ -27,7 +28,7 @@ app.use(
         defaultSrc: ["'self'"],
         scriptSrc: ["'self'", "'unsafe-inline'", 'https://cdnjs.cloudflare.com'],
         styleSrc: ["'self'", "'unsafe-inline'", 'https://cdnjs.cloudflare.com'],
-        imgSrc: ["'self'", 'data:', 'https://cdnjs.cloudflare.com'],
+        imgSrc: ["'self'", 'data:', 'https://cdnjs.cloudflare.com', 'https://*.blob.vercel-storage.com'],
         fontSrc: ["'self'", 'data:', 'https://cdnjs.cloudflare.com'],
       },
     },

@@ -9,6 +9,7 @@ function createLimiter({ windowMs, max, message }) {
     max,
     standardHeaders: true,
     legacyHeaders: false,
+    validate: { forwardedHeader: false },
     skip: (req) => env.NODE_ENV === 'test' && req.headers['x-test-rate-limit'] !== 'true',
     handler: (req, res) => {
       return sendError(res, {
