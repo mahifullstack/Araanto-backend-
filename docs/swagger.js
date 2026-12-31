@@ -1327,6 +1327,28 @@ const swaggerSpec = {
         requestBody: {
           required: true,
           content: {
+            'multipart/form-data': {
+              schema: {
+                type: 'object',
+                required: ['name', 'mobile'],
+                properties: {
+                  name: { type: 'string', example: 'Rajesh Patel' },
+                  mobile: { type: 'string', example: '9876543211' },
+                  companyName: { type: 'string', example: 'Patel Enterprises' },
+                  contactPerson: { type: 'string', example: 'Rajesh Patel' },
+                  alternateMobile: { type: 'string', example: '9876543212' },
+                  email: { type: 'string', format: 'email', example: 'rajesh@example.com' },
+                  address: {
+                    type: 'string',
+                    description: 'Optional JSON string for address array (or single object)',
+                    example: '[{"line1":"Shop 12, CG Road","city":"Ahmedabad","state":"Gujarat","pincode":"380009"}]',
+                  },
+                  gstNumber: { type: 'string', example: '24ABCDE1234F1Z5' },
+                  notes: { type: 'string', example: 'Regular commercial customer' },
+                  profilePhoto: { type: 'string', format: 'binary', description: 'Optional profile photo (JPG, PNG, or WEBP)' },
+                },
+              },
+            },
             'application/json': {
               schema: {
                 type: 'object',
@@ -1356,30 +1378,8 @@ const swaggerSpec = {
                     },
                   },
                   gstNumber: { type: 'string', example: '24ABCDE1234F1Z5' },
-                  profilePhoto: { type: 'string', nullable: true, description: 'Optional profile photo URL (or upload file via multipart/form-data)' },
+                  profilePhoto: { type: 'string', nullable: true, description: 'Optional profile photo URL or base64 data URI' },
                   notes: { type: 'string', example: 'Regular commercial customer' },
-                },
-              },
-            },
-            'multipart/form-data': {
-              schema: {
-                type: 'object',
-                required: ['name', 'mobile'],
-                properties: {
-                  name: { type: 'string', example: 'Rajesh Patel' },
-                  mobile: { type: 'string', example: '9876543211' },
-                  companyName: { type: 'string', example: 'Patel Enterprises' },
-                  contactPerson: { type: 'string', example: 'Rajesh Patel' },
-                  alternateMobile: { type: 'string', example: '9876543212' },
-                  email: { type: 'string', format: 'email', example: 'rajesh@example.com' },
-                  address: {
-                    type: 'string',
-                    description: 'Optional JSON string for address array (or single object)',
-                    example: '[{"line1":"Shop 12, CG Road","city":"Ahmedabad","state":"Gujarat","pincode":"380009"}]',
-                  },
-                  gstNumber: { type: 'string', example: '24ABCDE1234F1Z5' },
-                  notes: { type: 'string', example: 'Regular commercial customer' },
-                  profilePhoto: { type: 'string', format: 'binary', description: 'Optional profile photo (JPG, PNG, or WEBP)' },
                 },
               },
             },
