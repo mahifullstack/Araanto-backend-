@@ -767,8 +767,41 @@ async function cancelStaffComplaint({ actor, id, reason }) {
   return formatStaffComplaint(updated);
 }
 
+async function createStaffComplaint({ actor, body, filesByField, idempotencyKey }) {
+  const customerId = typeof body?.customerId === 'string' ? body.customerId.trim() : '';
+  if (!mongoose.Types.ObjectId.isValid(customerId)) {
+    throw new AppError('Valid customerId is required', 422, ERROR_CODES.VALIDATION_ERROR);
+  }
+  const customerUser = await User.findOne({ _id: customerId, role: ROLES.CUSTOMER });
+  if (!customerUser) {
+    throw new AppError('Customer not found', 404, ERROR_CODES.NOT_FOUND);
+  }
+
+  const created = await createMyComplaint({
+    actor: {
+      id: customerUser._id.toString(),
+      role: ROLES.CUSTOMER,
+      name: customerUser.name,
+    },
+    body,
+    filesByField,
+    idempotencyKey,
+  });
+
+  await ComplaintActivity.create({
+    complaintId: created.id,
+    actorId: actor.id,
+    actorRole: actor.role,
+    event: COMPLAINT_ACTIVITY_EVENTS.NOTE_ADDED,
+    meta: { note: `Complaint created on behalf of customer by ${actor.role}` },
+  }).catch(() => {});
+
+  return created;
+}
+
 module.exports = {
   createMyComplaint,
+  createStaffComplaint,
   listMyComplaints,
   getMyRecentLocations,
   getMyComplaintById,

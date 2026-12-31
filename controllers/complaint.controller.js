@@ -1,6 +1,25 @@
 const asyncHandler = require('../utils/asyncHandler');
 const { sendSuccess } = require('../utils/response');
+const { cleanupTempFiles } = require('../middlewares/complaintUpload');
 const complaintService = require('../services/complaint.service');
+
+const createComplaint = asyncHandler(async (req, res) => {
+  try {
+    const complaint = await complaintService.createStaffComplaint({
+      actor: req.user,
+      body: req.body || {},
+      filesByField: req.files || {},
+      idempotencyKey: req.headers['idempotency-key'],
+    });
+    return sendSuccess(res, {
+      statusCode: 201,
+      message: 'Complaint created successfully',
+      data: { complaint },
+    });
+  } finally {
+    cleanupTempFiles(req.files);
+  }
+});
 
 const listComplaints = asyncHandler(async (req, res) => {
   const result = await complaintService.listStaffComplaints({ query: req.query });
@@ -77,6 +96,7 @@ const cancelComplaint = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+  createComplaint,
   listComplaints,
   getSummary,
   getComplaintById,

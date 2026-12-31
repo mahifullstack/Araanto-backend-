@@ -1811,6 +1811,49 @@ const swaggerSpec = {
       },
     },
     '/api/v1/complaints': {
+      post: {
+        tags: ['Complaints - Staff'],
+        summary: 'Create complaint on behalf of a customer (ADMIN / SUPER_ADMIN with complaint.manage)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'header', name: 'Idempotency-Key', schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'multipart/form-data': {
+              schema: {
+                type: 'object',
+                required: ['customerId', 'location'],
+                properties: {
+                  customerId: {
+                    type: 'string',
+                    description: 'Target customer MongoDB User ID',
+                    example: '6b34e6b0e2411ccb53237f8e',
+                  },
+                  title: { type: 'string', example: 'CCTV camera not working' },
+                  description: {
+                    type: 'string',
+                    example: 'Camera 2 near main gate is showing black screen since morning',
+                  },
+                  location: {
+                    type: 'string',
+                    description: 'JSON string for location object (MANUAL, CURRENT, or PREVIOUS)',
+                    example: '{"type":"MANUAL","addressText":"Mota Varachha, Surat, Gujarat","city":"Surat","pincode":"394101"}',
+                  },
+                  productId: { type: 'string', description: 'Optional product ObjectId' },
+                  photos: { type: 'array', items: { type: 'string', format: 'binary' } },
+                  audios: { type: 'array', items: { type: 'string', format: 'binary' } },
+                  videos: { type: 'array', items: { type: 'string', format: 'binary' } },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          201: { description: 'Complaint created' },
+          404: errorResponse('Not found', 'NOT_FOUND', 'Customer not found'),
+          422: { description: 'Validation error' },
+        },
+      },
       get: {
         tags: ['Complaints - Staff'],
         summary: 'List complaints (default FIFO priority queue)',
