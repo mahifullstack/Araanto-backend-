@@ -1,6 +1,8 @@
 const { put, del, get } = require('@vercel/blob');
 const path = require('path');
 const { env } = require('../../config/env');
+const { ERROR_CODES } = require('../../config/constants');
+const AppError = require('../../utils/AppError');
 
 const PUBLIC_ROOT = path.resolve(__dirname, '..', '..', 'public');
 
@@ -24,8 +26,16 @@ async function save(relativePath, buffer, options = {}) {
   if (options.contentType) {
     putOptions.contentType = options.contentType;
   }
-  const result = await put(pathname, buffer, putOptions);
-  return result.url;
+  try {
+    const result = await put(pathname, buffer, putOptions);
+    return result.url;
+  } catch (err) {
+    throw new AppError(
+      `Vercel Blob upload failed: ${err.message || 'Unknown error'}`,
+      502,
+      ERROR_CODES.INTERNAL_ERROR
+    );
+  }
 }
 
 async function remove(urlOrPath) {

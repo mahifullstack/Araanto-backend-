@@ -1,6 +1,8 @@
 const fs = require('fs/promises');
 const path = require('path');
 const { env } = require('../../config/env');
+const { ERROR_CODES } = require('../../config/constants');
+const AppError = require('../../utils/AppError');
 
 const PUBLIC_ROOT = path.resolve(__dirname, '..', '..', 'public');
 
@@ -14,6 +16,13 @@ function resolveSafePath(relativePath) {
 }
 
 async function save(relativePath, buffer) {
+  if (process.env.VERCEL && !env.BLOB_READ_WRITE_TOKEN) {
+    throw new AppError(
+      'File storage not configured: BLOB_READ_WRITE_TOKEN is missing on Vercel. Connect Blob Storage and redeploy.',
+      503,
+      ERROR_CODES.INTERNAL_ERROR
+    );
+  }
   const fullPath = resolveSafePath(relativePath);
   await fs.mkdir(path.dirname(fullPath), { recursive: true });
   await fs.writeFile(fullPath, buffer);
