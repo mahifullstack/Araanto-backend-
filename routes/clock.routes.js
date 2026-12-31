@@ -1,5 +1,5 @@
 const express = require('express');
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 const authenticate = require('../middlewares/authenticate');
 const clockController = require('../controllers/clock.controller');
 
