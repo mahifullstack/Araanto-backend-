@@ -8,6 +8,7 @@ const { env } = require('../config/env');
 const { ERROR_CODES, ROLES, PERMISSIONS } = require('../config/constants');
 const AppError = require('../utils/AppError');
 const { Complaint, ATTACHMENT_KINDS } = require('../models/Complaint');
+const storage = require('./storage');
 
 const PRIVATE_ROOT = path.resolve(__dirname, '..', 'storage', 'private', 'complaints');
 
@@ -54,7 +55,11 @@ async function removePrivateFiles(storageKeys = []) {
     storageKeys.map(async (key) => {
       if (!key) return;
       try {
-        await fsp.unlink(resolvePrivatePath(key));
+        if (storage.isBlobUrl && storage.isBlobUrl(key)) {
+          await storage.remove(key);
+        } else {
+          await fsp.unlink(resolvePrivatePath(key));
+        }
       } catch (err) {
         if (err.code !== 'ENOENT') {
           // Best-effort cleanup
@@ -133,22 +138,31 @@ async function processAndSaveComplaintFiles({ complaintId, actorId, filesByField
 
         if (kind === ATTACHMENT_KINDS.PHOTO) {
           const storageKey = `${complaintId}/${fileUuid}.webp`;
-          const destPath = resolvePrivatePath(storageKey);
-          // eslint-disable-next-line no-await-in-loop
-          await fsp.mkdir(path.dirname(destPath), { recursive: true });
           // eslint-disable-next-line no-await-in-loop
           const processed = await sharp(file.path, { limitInputPixels: 40_000_000 })
             .rotate()
             .resize({ width: 1600, withoutEnlargement: true })
             .webp({ quality: 82 })
             .toBuffer();
-          // eslint-disable-next-line no-await-in-loop
-          await fsp.writeFile(destPath, processed);
-          savedKeys.push(storageKey);
+
+          let savedKey = storageKey;
+          if (storage.isBlobEnabled && storage.isBlobEnabled()) {
+            // eslint-disable-next-line no-await-in-loop
+            savedKey = await storage.save(`private/complaints/${storageKey}`, processed, {
+              contentType: 'image/webp',
+            });
+          } else {
+            const destPath = resolvePrivatePath(storageKey);
+            // eslint-disable-next-line no-await-in-loop
+            await fsp.mkdir(path.dirname(destPath), { recursive: true });
+            // eslint-disable-next-line no-await-in-loop
+            await fsp.writeFile(destPath, processed);
+          }
+          savedKeys.push(savedKey);
 
           attachments.push({
             kind,
-            storageKey,
+            storageKey: savedKey,
             mimeType: 'image/webp',
             sizeBytes: processed.length,
             originalName: String(file.originalname || '').slice(0, 255),
@@ -158,13 +172,6 @@ async function processAndSaveComplaintFiles({ complaintId, actorId, filesByField
         } else {
           const ext = detected.ext || (kind === ATTACHMENT_KINDS.AUDIO ? 'mp3' : 'mp4');
           const storageKey = `${complaintId}/${fileUuid}.${ext}`;
-          const destPath = resolvePrivatePath(storageKey);
-          // eslint-disable-next-line no-await-in-loop
-          await fsp.mkdir(path.dirname(destPath), { recursive: true });
-          // eslint-disable-next-line no-await-in-loop
-          await fsp.copyFile(file.path, destPath);
-          savedKeys.push(storageKey);
-
           const normalizedMime =
             kind === ATTACHMENT_KINDS.AUDIO && detected.mime === 'video/webm'
               ? 'audio/webm'
@@ -172,9 +179,26 @@ async function processAndSaveComplaintFiles({ complaintId, actorId, filesByField
                 ? 'audio/mp4'
                 : detected.mime;
 
+          let savedKey = storageKey;
+          if (storage.isBlobEnabled && storage.isBlobEnabled()) {
+            // eslint-disable-next-line no-await-in-loop
+            const fileBuffer = await fsp.readFile(file.path);
+            // eslint-disable-next-line no-await-in-loop
+            savedKey = await storage.save(`private/complaints/${storageKey}`, fileBuffer, {
+              contentType: normalizedMime,
+            });
+          } else {
+            const destPath = resolvePrivatePath(storageKey);
+            // eslint-disable-next-line no-await-in-loop
+            await fsp.mkdir(path.dirname(destPath), { recursive: true });
+            // eslint-disable-next-line no-await-in-loop
+            await fsp.copyFile(file.path, destPath);
+          }
+          savedKeys.push(savedKey);
+
           attachments.push({
             kind,
-            storageKey,
+            storageKey: savedKey,
             mimeType: normalizedMime,
             sizeBytes: file.size,
             originalName: String(file.originalname || '').slice(0, 255),
@@ -270,6 +294,21 @@ async function streamSignedAttachment({ complaintId, attachmentId, exp, sig, ran
     throw new AppError('Attachment not found', 404, ERROR_CODES.NOT_FOUND);
   }
 
+  res.setHeader('Content-Type', attachment.mimeType);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+
+  if (storage.isBlobUrl && storage.isBlobUrl(attachment.storageKey)) {
+    const blobResult = await storage.getStream(attachment.storageKey);
+    if (!blobResult || !blobResult.stream) {
+      throw new AppError('Attachment file not found', 404, ERROR_CODES.NOT_FOUND);
+    }
+    res.status(200);
+    const { Readable } = require('stream');
+    Readable.fromWeb(blobResult.stream).pipe(res);
+    return;
+  }
+
   const fullPath = resolvePrivatePath(attachment.storageKey);
   const stat = await fsp.stat(fullPath).catch(() => null);
   if (!stat) {
@@ -277,9 +316,6 @@ async function streamSignedAttachment({ complaintId, attachmentId, exp, sig, ran
   }
 
   const fileSize = stat.size;
-  res.setHeader('Content-Type', attachment.mimeType);
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
   res.setHeader('Accept-Ranges', 'bytes');
 
   if (rangeHeader) {
