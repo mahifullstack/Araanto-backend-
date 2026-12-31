@@ -6,6 +6,7 @@ const cookieParser = require('cookie-parser');
 const mongoSanitize = require('express-mongo-sanitize');
 const hpp = require('hpp');
 const swaggerSpec = require('./docs/swagger');
+const { enrichSwagger } = require('./docs/enrichSwagger');
 const { env } = require('./config/env');
 const connectDB = require('./config/db');
 const { logger } = require('./config/logger');
@@ -109,6 +110,7 @@ app.get(['/api-docs', '/api-docs/'], (_req, res) => {
 });
 
 app.use('/api/v1', v1Routes);
+enrichSwagger(swaggerSpec, v1Routes, '/api/v1');
 
 app.use(notFound);
 app.use(errorHandler);

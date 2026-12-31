@@ -5,7 +5,7 @@ const { ERROR_CODES } = require('../config/constants');
  * Validates req[source] against a Zod schema and replaces req[source] with parsed output.
  */
 function validate(schema, source = 'body') {
-  return function validateMiddleware(req, _res, next) {
+  function validateMiddleware(req, _res, next) {
     const result = schema.safeParse(req[source]);
 
     if (!result.success) {
@@ -20,7 +20,11 @@ function validate(schema, source = 'body') {
 
     req[source] = result.data;
     return next();
-  };
+  }
+
+  validateMiddleware._zodSchema = schema;
+  validateMiddleware._source = source;
+  return validateMiddleware;
 }
 
 module.exports = validate;
