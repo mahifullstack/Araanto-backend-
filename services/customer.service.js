@@ -12,7 +12,8 @@ const AppError = require('../utils/AppError');
 const { generateCustomerId } = require('../utils/sequence');
 const { escapeRegex } = require('../utils/text');
 const User = require('../models/User');
-const { Otp } = require('../models/Otp');
+const { Otp, OTP_PURPOSES } = require('../models/Otp');
+const otpService = require('./otp.service');
 const { CustomerProfile, CUSTOMER_SOURCES } = require('../models/CustomerProfile');
 const { CustomerActivity, CUSTOMER_ACTIVITY_EVENTS } = require('../models/CustomerActivity');
 const tokenService = require('./token.service');
@@ -641,6 +642,84 @@ async function updateCustomerStatus({ actor, id, status }) {
   return formatStaffCustomer(user, profile);
 }
 
+async function requestMyMobileChangeOtp({ userId, mobile }) {
+  const user = await User.findOne({ _id: userId, role: ROLES.CUSTOMER });
+  if (!user) {
+    throw new AppError('Customer not found', 404, ERROR_CODES.NOT_FOUND);
+  }
+  const profile = await ensureCustomerProfile(user);
+
+  if (user.mobile === mobile) {
+    throw new AppError(
+      'New mobile number must be different from current mobile number',
+      422,
+      ERROR_CODES.VALIDATION_ERROR
+    );
+  }
+  if (profile.alternateMobile && profile.alternateMobile === mobile) {
+    throw new AppError(
+      'Primary mobile must differ from alternate mobile',
+      422,
+      ERROR_CODES.VALIDATION_ERROR
+    );
+  }
+
+  const existing = await User.findOne({ mobile, _id: { $ne: user._id } });
+  if (existing) {
+    throw new AppError(
+      'Mobile number is already registered',
+      409,
+      ERROR_CODES.DUPLICATE_RESOURCE
+    );
+  }
+
+  await otpService.issueAndSendOtp({
+    mobile,
+    purpose: OTP_PURPOSES.MOBILE_CHANGE,
+    shouldSendSms: true,
+  });
+
+  return { message: 'OTP sent to the new mobile number', mobile };
+}
+
+async function verifyMyMobileChangeOtp({ userId, mobile, otp }) {
+  await otpService.verifyOtp({
+    mobile,
+    purpose: OTP_PURPOSES.MOBILE_CHANGE,
+    code: otp,
+  });
+
+  const user = await User.findOne({ _id: userId, role: ROLES.CUSTOMER });
+  if (!user) {
+    throw new AppError('Customer not found', 404, ERROR_CODES.NOT_FOUND);
+  }
+  const profile = await ensureCustomerProfile(user);
+
+  const existing = await User.findOne({ mobile, _id: { $ne: user._id } });
+  if (existing) {
+    throw new AppError(
+      'Mobile number is already registered',
+      409,
+      ERROR_CODES.DUPLICATE_RESOURCE
+    );
+  }
+
+  const prevMobile = user.mobile;
+  user.mobile = mobile;
+  await user.save();
+
+  await Otp.deleteMany({ mobile: { $in: [prevMobile, mobile] } });
+
+  await CustomerActivity.create({
+    customerUserId: user._id,
+    event: CUSTOMER_ACTIVITY_EVENTS.MOBILE_CHANGED,
+    actorId: user._id,
+    changes: [{ field: 'mobile', from: prevMobile, to: mobile }],
+  });
+
+  return formatSelfCustomer(user, profile);
+}
+
 module.exports = {
   createCustomerWithProfile,
   ensureCustomerProfile,
@@ -655,4 +734,6 @@ module.exports = {
   updateCustomerType,
   updateCustomerMobile,
   updateCustomerStatus,
+  requestMyMobileChangeOtp,
+  verifyMyMobileChangeOtp,
 };

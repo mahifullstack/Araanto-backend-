@@ -5,6 +5,7 @@ const OTP_PURPOSES = Object.freeze({
   REGISTER: 'REGISTER',
   RESET_PASSWORD: 'RESET_PASSWORD',
   CUSTOMER_2FA: 'CUSTOMER_2FA',
+  MOBILE_CHANGE: 'MOBILE_CHANGE',
 });
 
 const otpSchema = new mongoose.Schema(

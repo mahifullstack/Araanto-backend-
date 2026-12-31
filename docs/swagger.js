@@ -1600,6 +1600,59 @@ const swaggerSpec = {
         responses: { 200: { description: 'Profile updated' } },
       },
     },
+    '/api/v1/me/mobile/request-otp': {
+      post: {
+        tags: ['Customer Self Profile'],
+        summary: 'Request OTP to change logged-in customer mobile number',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['mobile'],
+                properties: {
+                  mobile: { type: 'string', example: '9876543299' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'OTP sent to new mobile number' },
+          409: errorResponse('Duplicate mobile', 'DUPLICATE_RESOURCE', 'Mobile number is already registered'),
+          422: { description: 'Validation error' },
+        },
+      },
+    },
+    '/api/v1/me/mobile/verify': {
+      post: {
+        tags: ['Customer Self Profile'],
+        summary: 'Verify OTP and update logged-in customer mobile number',
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['mobile', 'otp'],
+                properties: {
+                  mobile: { type: 'string', example: '9876543299' },
+                  otp: { type: 'string', example: '123456' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Mobile number updated successfully' },
+          401: { description: 'Invalid or expired OTP' },
+          409: errorResponse('Duplicate mobile', 'DUPLICATE_RESOURCE', 'Mobile number is already registered'),
+        },
+      },
+    },
 
     // ================= MODULE 4.10: SALES MANAGEMENT =================
     '/api/v1/sales': {
