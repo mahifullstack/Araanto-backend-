@@ -1978,6 +1978,52 @@ const swaggerSpec = {
         parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
         responses: { 200: { description: 'Complaint fetched' } },
       },
+      patch: {
+        tags: ['Complaints - Staff'],
+        summary: 'Update complaint fields (ADMIN / SUPER_ADMIN with complaint.manage)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  title: { type: 'string', example: 'CCTV camera 2 issue updated' },
+                  description: { type: 'string', example: 'Updated problem description for main gate camera' },
+                  priority: { type: 'string', enum: ['NORMAL', 'HIGH', 'URGENT'], example: 'HIGH' },
+                  serviceCategoryId: { type: 'string', nullable: true },
+                  location: {
+                    type: 'object',
+                    properties: {
+                      type: { type: 'string', enum: ['MANUAL', 'CURRENT', 'PREVIOUS'], example: 'MANUAL' },
+                      addressText: { type: 'string', example: 'Mota Varachha, Surat, Gujarat' },
+                      city: { type: 'string', example: 'Surat' },
+                      pincode: { type: 'string', example: '394101' },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'Complaint updated' },
+          404: errorResponse('Not found', 'NOT_FOUND', 'Complaint not found'),
+          422: { description: 'Validation error' },
+        },
+      },
+      delete: {
+        tags: ['Complaints - Staff'],
+        summary: 'Delete complaint and its attachments (ADMIN / SUPER_ADMIN with complaint.manage)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ in: 'path', name: 'id', required: true, schema: { type: 'string' } }],
+        responses: {
+          200: { description: 'Complaint deleted' },
+          404: errorResponse('Not found', 'NOT_FOUND', 'Complaint not found'),
+        },
+      },
     },
     '/api/v1/complaints/{id}/review': {
       patch: {

@@ -95,8 +95,32 @@ const cancelComplaint = asyncHandler(async (req, res) => {
   });
 });
 
+const updateComplaint = asyncHandler(async (req, res) => {
+  const complaint = await complaintService.updateStaffComplaint({
+    actor: req.user,
+    id: req.params.id,
+    payload: req.body,
+  });
+  return sendSuccess(res, {
+    message: 'Complaint updated successfully',
+    data: { complaint },
+  });
+});
+
+const deleteComplaint = asyncHandler(async (req, res) => {
+  const result = await complaintService.deleteStaffComplaint({
+    id: req.params.id,
+  });
+  return sendSuccess(res, {
+    message: 'Complaint deleted successfully',
+    data: result,
+  });
+});
+
 module.exports = {
   createComplaint,
+  updateComplaint,
+  deleteComplaint,
   listComplaints,
   getSummary,
   getComplaintById,

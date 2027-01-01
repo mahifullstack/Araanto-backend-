@@ -141,10 +141,24 @@ const staffComplaintsQuerySchema = z
   })
   .strict();
 
+const staffUpdateComplaintSchema = z
+  .object({
+    title: z.string().trim().min(2).max(150).refine(rejectHtml, 'HTML tags are not allowed').optional(),
+    description: z.string().trim().max(3000).refine(rejectHtml, 'HTML tags are not allowed').optional(),
+    priority: z.enum(COMPLAINT_PRIORITY_VALUES).optional(),
+    serviceCategoryId: objectIdString.nullable().optional(),
+    location: locationInputSchema.optional(),
+  })
+  .strict()
+  .refine((d) => Object.keys(d).length > 0, {
+    message: 'At least one field must be provided for update',
+  });
+
 module.exports = {
   locationInputSchema,
   cancelComplaintSchema,
   staffCancelComplaintSchema,
+  staffUpdateComplaintSchema,
   updatePrioritySchema,
   addNoteSchema,
   myComplaintsQuerySchema,

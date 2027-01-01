@@ -799,9 +799,70 @@ async function createStaffComplaint({ actor, body, filesByField, idempotencyKey 
   return created;
 }
 
+async function updateStaffComplaint({ actor, id, payload }) {
+  const complaint = await Complaint.findById(id);
+  if (!complaint) {
+    throw new AppError('Complaint not found', 404, ERROR_CODES.NOT_FOUND);
+  }
+
+  const changedFields = [];
+  if (payload.title !== undefined) {
+    complaint.title = payload.title;
+    changedFields.push('title');
+  }
+  if (payload.description !== undefined) {
+    complaint.description = payload.description;
+    changedFields.push('description');
+  }
+  if (payload.priority !== undefined) {
+    complaint.priority = payload.priority;
+    changedFields.push('priority');
+  }
+  if (payload.serviceCategoryId !== undefined) {
+    complaint.serviceCategoryId = payload.serviceCategoryId || null;
+    changedFields.push('serviceCategoryId');
+  }
+  if (payload.location !== undefined) {
+    const resolved = await resolveLocationSnapshot(complaint.customerId, payload.location);
+    complaint.location = resolved.snapshot;
+    changedFields.push('location');
+  }
+
+  await complaint.save();
+
+  await ComplaintActivity.create({
+    complaintId: complaint._id,
+    actorId: actor.id,
+    actorRole: actor.role,
+    event: COMPLAINT_ACTIVITY_EVENTS.NOTE_ADDED,
+    meta: { note: `Complaint updated by ${actor.role}: ${changedFields.join(', ')}` },
+  }).catch(() => {});
+
+  return formatStaffComplaint(complaint);
+}
+
+async function deleteStaffComplaint({ id }) {
+  const complaint = await Complaint.findById(id);
+  if (!complaint) {
+    throw new AppError('Complaint not found', 404, ERROR_CODES.NOT_FOUND);
+  }
+
+  const storageKeys = (complaint.attachments || []).map((a) => a.storageKey).filter(Boolean);
+  if (storageKeys.length > 0) {
+    await attachmentService.removePrivateFiles(storageKeys);
+  }
+
+  await ComplaintActivity.deleteMany({ complaintId: complaint._id });
+  await Complaint.deleteOne({ _id: complaint._id });
+
+  return { deleted: true, id: complaint._id.toString(), complaintNo: complaint.complaintNo };
+}
+
 module.exports = {
   createMyComplaint,
   createStaffComplaint,
+  updateStaffComplaint,
+  deleteStaffComplaint,
   listMyComplaints,
   getMyRecentLocations,
   getMyComplaintById,

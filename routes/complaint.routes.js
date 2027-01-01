@@ -7,6 +7,7 @@ const { ROLES, PERMISSIONS } = require('../config/constants');
 const { validateObjectIdParam } = require('../utils/validations/user.validation');
 const {
   staffComplaintsQuerySchema,
+  staffUpdateComplaintSchema,
   updatePrioritySchema,
   addNoteSchema,
   staffCancelComplaintSchema,
@@ -35,6 +36,19 @@ router.post(
 router.get('/', validate(staffComplaintsQuerySchema, 'query'), complaintController.listComplaints);
 router.get('/summary', complaintController.getSummary);
 router.get('/:id', validateObjectIdParam('id'), complaintController.getComplaintById);
+router.patch(
+  '/:id',
+  requirePermission(PERMISSIONS.COMPLAINT_MANAGE),
+  validateObjectIdParam('id'),
+  validate(staffUpdateComplaintSchema),
+  complaintController.updateComplaint
+);
+router.delete(
+  '/:id',
+  requirePermission(PERMISSIONS.COMPLAINT_MANAGE),
+  validateObjectIdParam('id'),
+  complaintController.deleteComplaint
+);
 router.patch(
   '/:id/review',
   requirePermission(PERMISSIONS.COMPLAINT_MANAGE),
