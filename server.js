@@ -40,6 +40,7 @@ app.use(
       return callback(null, true);
     },
     credentials: true,
+    exposedHeaders: ['Retry-After', 'RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset'],
   })
 );
 const { handleRazorpayWebhook } = require('./controllers/razorpayWebhook.controller');

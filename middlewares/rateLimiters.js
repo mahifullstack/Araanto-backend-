@@ -24,19 +24,19 @@ function createLimiter({ windowMs, max, message }) {
 
 const globalRateLimiter = createLimiter({
   windowMs: 15 * 60 * 1000,
-  max: 300,
+  max: 1000,
   message: 'Too many requests, please try again later',
 });
 
 const authLoginLimiter = createLimiter({
   windowMs: 15 * 60 * 1000,
-  max: 10,
+  max: 100,
   message: 'Too many authentication attempts, please try again later',
 });
 
 const otpRequestLimiter = createLimiter({
   windowMs: 60 * 60 * 1000,
-  max: 5,
+  max: 100,
   message: 'Too many OTP requests, please try again later',
 });
 
