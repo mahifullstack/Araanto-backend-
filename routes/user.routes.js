@@ -10,6 +10,7 @@ const {
   updateStatusSchema,
   updatePermissionsSchema,
   updateLoginMethodSchema,
+  updateRoleSchema,
   adminResetPasswordSchema,
   validateObjectIdParam,
 } = require('../utils/validations/user.validation');
@@ -36,6 +37,13 @@ router.patch(
   validateObjectIdParam('id'),
   validate(updatePermissionsSchema),
   userController.updatePermissions
+);
+router.patch(
+  '/:id/role',
+  authorize(ROLES.SUPER_ADMIN),
+  validateObjectIdParam('id'),
+  validate(updateRoleSchema),
+  userController.updateRole
 );
 router.patch(
   '/:id/login-method',

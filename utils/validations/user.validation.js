@@ -65,6 +65,13 @@ const updateLoginMethodSchema = z
   })
   .strict();
 
+const updateRoleSchema = z
+  .object({
+    role: z.enum(CREATABLE_ROLES, { required_error: 'Role is required' }),
+    permissions: z.array(z.enum(PERMISSION_VALUES)).optional(),
+  })
+  .strict();
+
 const adminResetPasswordSchema = z
   .object({
     temporaryPassword: passwordSchema,
@@ -87,6 +94,7 @@ module.exports = {
   updateStatusSchema,
   updatePermissionsSchema,
   updateLoginMethodSchema,
+  updateRoleSchema,
   adminResetPasswordSchema,
   validateObjectIdParam,
 };

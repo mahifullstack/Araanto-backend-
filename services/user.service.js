@@ -351,6 +351,55 @@ async function adminResetPassword({ actor, targetId, temporaryPassword, ip, user
   return target;
 }
 
+async function updateUserRole({ actor, targetId, role, permissions, ip, userAgent }) {
+  if (actor.role !== ROLES.SUPER_ADMIN) {
+    throw new AppError('Only SUPER_ADMIN can change user roles', 403, ERROR_CODES.FORBIDDEN);
+  }
+
+  const target = await User.findById(targetId);
+  if (!target) {
+    throw new AppError('User not found', 404, ERROR_CODES.NOT_FOUND);
+  }
+  if (target._id.toString() === actor.id) {
+    throw new AppError('You cannot change your own role', 403, ERROR_CODES.FORBIDDEN);
+  }
+  if (target.role === ROLES.SUPER_ADMIN) {
+    throw new AppError('Cannot change role of a SUPER_ADMIN account', 403, ERROR_CODES.FORBIDDEN);
+  }
+
+  const previousRole = target.role;
+  const nextPermissions = Array.isArray(permissions)
+    ? [...new Set(permissions)]
+    : [...(DEFAULT_ROLE_PERMISSIONS[role] || [])];
+  const nextLoginMethod = ROLE_DEFAULT_LOGIN_METHOD[role] || target.loginMethod;
+
+  await User.collection.updateOne(
+    { _id: target._id },
+    {
+      $set: {
+        role,
+        permissions: nextPermissions,
+        loginMethod: nextLoginMethod,
+        updatedAt: new Date(),
+      },
+      $inc: { tokenVersion: 1 },
+    }
+  );
+
+  await tokenService.revokeAllUserSessions(target._id);
+
+  await AuthAuditLog.create({
+    userId: target._id,
+    actorId: actor.id,
+    event: AUDIT_EVENTS.PERMISSIONS_CHANGED,
+    ip,
+    userAgent,
+    meta: { action: 'ROLE_CHANGED', from: previousRole, to: role, permissions: nextPermissions },
+  }).catch(() => {});
+
+  return User.findById(target._id);
+}
+
 module.exports = {
   createUser,
   listUsers,
@@ -358,5 +407,6 @@ module.exports = {
   updateUserStatus,
   updateUserPermissions,
   updateUserLoginMethod,
+  updateUserRole,
   adminResetPassword,
 };

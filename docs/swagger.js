@@ -908,6 +908,46 @@ const swaggerSpec = {
         },
       },
     },
+    '/api/v1/users/{id}/role': {
+      patch: {
+        tags: ['Users Management'],
+        summary: 'Change user role (SUPER_ADMIN only)',
+        description:
+          'Changes role of a non-SUPER_ADMIN user (ADMIN, SALES, ENGINEER, CUSTOMER, ACCOUNTANT), applies default role permissions (or custom permissions if provided), updates loginMethod default, revokes all active sessions, and logs an audit entry.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { in: 'path', name: 'id', required: true, schema: { type: 'string' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['role'],
+                properties: {
+                  role: {
+                    type: 'string',
+                    enum: ['ADMIN', 'SALES', 'ENGINEER', 'CUSTOMER', 'ACCOUNTANT'],
+                    example: 'ENGINEER',
+                  },
+                  permissions: {
+                    type: 'array',
+                    items: { type: 'string' },
+                    description: 'Optional custom permissions override; defaults to role defaults when omitted',
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: { description: 'User role updated successfully' },
+          403: errorResponse('Forbidden', 'FORBIDDEN', 'Only SUPER_ADMIN can change user roles'),
+          404: errorResponse('Not found', 'NOT_FOUND', 'User not found'),
+        },
+      },
+    },
     '/api/v1/users/{id}/permissions': {
       patch: {
         tags: ['Users Management'],

@@ -100,6 +100,22 @@ const resetPassword = asyncHandler(async (req, res) => {
   });
 });
 
+const updateRole = asyncHandler(async (req, res) => {
+  const user = await userService.updateUserRole({
+    actor: req.user,
+    targetId: req.params.id,
+    role: req.body.role,
+    permissions: req.body.permissions,
+    ip: req.ip || '',
+    userAgent: req.headers['user-agent'] || '',
+  });
+
+  return sendSuccess(res, {
+    message: 'User role updated successfully',
+    data: { user },
+  });
+});
+
 module.exports = {
   createUser,
   listUsers,
@@ -107,5 +123,6 @@ module.exports = {
   updateStatus,
   updatePermissions,
   updateLoginMethod,
+  updateRole,
   resetPassword,
 };
